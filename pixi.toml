@@ -1,0 +1,20 @@
+[workspace]
+name = "kellogg-predoc"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "osx-64", "linux-64", "win-64"]
+
+[dependencies]
+python = "3.12.*"
+pandas = ">=2.2,<3.1"
+numpy = ">=2"
+pyarrow = ">=18"
+matplotlib-base = ">=3.9"
+ipykernel = "*"
+nbclient = "*"
+nbformat = "*"
+ruff = "*"
+
+[tasks]
+analysis = "python run_all.py"
+test = "python -m unittest discover -s tests"
+notebook = "python run_all.py --notebook"
