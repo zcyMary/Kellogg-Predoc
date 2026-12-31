@@ -16,7 +16,12 @@ Run `pixi run --locked analysis` to reproduce the analysis from the three raw fi
 
 Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
 
-Run the commands above from the project root with [Pixi](https://pixi.sh/). The `--locked` option uses the environment recorded in `pixi.lock`.
+### Install Pixi and set up the project environment
+
+1. **Install [Pixi](https://github.com/prefix-dev/pixi#installation) if needed.** Run the command for your operating system, then reopen your terminal.
+   - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
+   - Windows (PowerShell): `winget install prefix-dev.pixi`
+2. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
 
 Alternatively, to run the analysis alone with Python 3.12 in a fresh environment, use the following commands. They produce the same analysis outputs as the Pixi analysis task.
 
