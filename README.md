@@ -31,7 +31,7 @@ python run_all.py
 
 ## 2. Read the results
 
-The 36 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
+The 42 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
 
 | Path | What it contains |
 | --- | --- |
@@ -42,6 +42,12 @@ The 36 files below are grouped by purpose. Paths are relative to `results/`. The
 | `build/items.parquet` | Positive-value product lines used to compare card and cash prices |
 | `tables/linkage.csv` | Order matches, amount checks, shifted-ID comparisons and merchants without a category |
 | **Evidence for each practice** | |
+| `build/description_audit.csv` | All normalized receipt labels, line frequencies, candidate flags, pattern assignments and payment counts |
+| `build/fee_candidates.csv` | Broad text screen, including possible false positives such as general service fees |
+| `build/surcharge_patterns.csv` | Distinct orders by payment type and merchants for each surcharge pattern |
+| `build/surcharge_review.csv` | Unmatched descriptions seen on credit orders but never on pure cash orders, for manual review |
+| `build/surcharge_sensitivity.csv` | Merchant prevalence with and without convenience fees |
+| `build/convenience_check.csv` | Eligible cash orders and convenience fees at the same merchants from first credit fee onward |
 | `build/surcharge_evidence.csv` | First observed surcharge and how often it appeared on eligible credit card orders from that date |
 | `build/discount_evidence.csv` | First observed cash discount and how often it appeared on eligible cash orders from that date |
 | `build/flat_evidence.csv` | General fees checked separately to avoid counting them as card surcharges |
@@ -70,6 +76,10 @@ The [tables](results/tables) and [figures](results/figures) are included in the 
 Paid orders define the sample. Orders without receipts remain in the data. A missing merchant category stays unknown. For conflicting category pairs, the more specific code takes precedence over 5499.
 
 The identification rules follow [card-fees](https://github.com/zcyMary/card-fees). Receipt adjustments identify surcharges and cash discounts. Within-item price differences and jumps in card use around candidate payment totals provide weekly estimates for dual pricing and card minimums. The minimum test uses the total paid, including any tax and tip. Estimated starts assume continued adoption. Merchants may use several practices. Changes in card use are descriptive.
+
+### Checking the surcharge dictionary
+
+The analysis runs all six checks in `surcharge_audit.py` through `visible.py`. It inventories normalized labels, screens broadly for potential fees, compares payment types, groups variants under six analyst-selected patterns, searches outside the dictionary and reruns the count without convenience fees. The raw distinct count prints in the analysis log. The inventory counts all receipt lines. Payment columns count distinct matched orders with a nonzero line, including split payments separately. The sensitivity check uses the main eligible credit orders and all payment merchants as its denominator. A label absent from cash orders may still be a tip or a rarely purchased item. The review list is evidence to inspect, not an automatic classification.
 
 ### Reading the tables
 

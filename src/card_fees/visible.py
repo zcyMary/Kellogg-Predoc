@@ -5,6 +5,7 @@ Adapted from zcyMary/card-fees, code/2_visible.py.
 
 import pandas as pd
 
+from . import surcharge_audit
 from .paths import BUILD
 
 DAY1 = pd.Timestamp("2025-04-01")
@@ -41,18 +42,21 @@ def main() -> None:
     orders = pd.read_parquet(BUILD / "orders.parquet")
     lines = pd.read_parquet(BUILD / "lines.parquet")
 
-    SURCHARGE = "surcharge|cc fee|card processing fee|svc fee - card"
-    SURCHARGE = SURCHARGE + "|convenience fee|non-cash adjustment"
+    merchant_count = orders["merchant_id"].nunique()
     DISCOUNT = "cash discount|cash savings|pay cash & save"
     FLAT = "service fee [0-9]|wellness fee|kitchen appreciation fee"
     OTHER = "^tax$|^sales tax$|^tip$|^service charge"
 
     text = lines["description"].str.strip().str.lower()
+    print("Raw descriptions:", lines["description"].nunique())
+    labels = surcharge_audit.classify(text)
+    surcharge_audit.compare(labels, lines, text, orders)
+    pattern = text.map(labels.pattern)
     lines["type"] = "item"
     lines.loc[text.str.contains(OTHER), "type"] = "other"
     lines.loc[text.str.contains(FLAT), "type"] = "flat"
     lines.loc[text.str.contains(DISCOUNT), "type"] = "discount"
-    lines.loc[text.str.contains(SURCHARGE), "type"] = "surcharge"
+    lines.loc[pattern.notna(), "type"] = "surcharge"
     print(lines["type"].value_counts())
 
     amounts = lines.pivot_table(
@@ -74,6 +78,12 @@ def main() -> None:
     credit = card[card["funding"] == "credit"]
 
     surcharge = find_start(credit, "surcharge")
+    sensitivity = surcharge_audit.sensitivity(
+        lines, pattern, credit, cash, merchant_count
+    )
+    if sensitivity.loc[0, "merchants"] != len(surcharge):
+        raise ValueError("Surcharge audit disagrees with the adoption list.")
+    print(sensitivity.to_string(index=False))
     discount = find_start(cash, "discount")
     find_start(orders, "flat")
 
@@ -90,12 +100,8 @@ def main() -> None:
     charged = card[card["surcharge"] > 0]
     rate = charged["surcharge"] / charged["item"] * 100
     rate = rate.groupby(charged["merchant_id"]).median().round(1)
-    on_debit = charged.loc[
-        charged["funding"] == "debit", "merchant_id"
-    ].nunique()
-    print(
-        "surcharge on debit cards:", on_debit, "| above 3%:", (rate > 3).sum()
-    )
+    on_debit = charged.loc[charged["funding"] == "debit", "merchant_id"].nunique()
+    print("surcharge on debit cards:", on_debit, "| above 3%:", (rate > 3).sum())
 
     items = lines[(lines["type"] == "item") & (lines["amount"] > 0)]
     items.to_parquet(BUILD / "items.parquet")
