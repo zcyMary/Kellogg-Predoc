@@ -1,0 +1,6 @@
+check,merchants
+Qualify over the full period,90.0
+Qualify only after a break,11.0
+Chance findings per shuffled sample,0.85
+Largest number in a shuffled sample,3.0
+Weak once order size is controlled for,4.0

@@ -52,7 +52,14 @@ def find_dual(x: pd.DataFrame) -> dict:
     )
     price = clean[:, 0]
     b, t, sse = regress(price, clean[:, [1]], df)
-    result = {"premium": b[0], "t": t[0], "t_all": t[0], "start": DAY1}
+    result = {
+        "premium": b[0],
+        "t": t[0],
+        "t_all": t[0],
+        "t_before": np.nan,
+        "cash_after": np.nan,
+        "start": DAY1,
+    }
     never = n * np.log((price**2).sum() / n)
     best = n * np.log(sse / n) + np.log(n)
     if never < best:
@@ -63,7 +70,13 @@ def find_dual(x: pd.DataFrame) -> dict:
         if score < best:
             best = score
             start = DAY1 + pd.Timedelta(weeks=w) if t2[0] < 2 else DAY1
-            result.update(premium=b2[1], t=t2[1], start=start)
+            result.update(
+                premium=b2[1],
+                t=t2[1],
+                t_before=t2[0],
+                cash_after=(1 - card[week >= w]).sum(),
+                start=start,
+            )
     return result
 
 
@@ -96,7 +109,9 @@ def main() -> None:
     results.index.name = "merchant_id"
 
     results.to_csv(BUILD / "dual_evidence.csv")
-    dual = results[results["t"] >= 4]
+    # Practices are carried forward, so a clear gap before a break also counts.
+    earlier = (results["t_before"] >= 4) & (results["t"] < 4)
+    dual = results[(results["t"] >= 4) | earlier]
     print("dual pricing:", len(dual), "| new:", (dual["start"] > DAY1).sum())
     print("median premium (%):", round(dual["premium"].median() * 100, 2))
 
@@ -105,8 +120,10 @@ def main() -> None:
         "check group:", len(check), "| also flagged:", (check["t"] >= 4).sum()
     )
 
-    faded = results[(results["t_all"] >= 4) & (results["t"] < 4)]
-    print("may have stopped, not counted:", list(faded.index))
+    faded = results[earlier]
+    faded.to_csv(BUILD / "dual_weaker_after_break.csv")
+    print("weaker after a break, still counted:")
+    print(faded.astype({"t": float, "t_before": float}).to_string())
 
     swapped = []
     for row in visible[visible["start"] > DAY1].itertuples():

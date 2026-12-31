@@ -54,6 +54,7 @@ def main() -> None:
         card_minimum,
         dual_pricing,
         plotting,
+        robustness,
         summary,
         visible,
         weekly,
@@ -64,6 +65,7 @@ def main() -> None:
     card_minimum.main()
     summary.main()
     weekly.main(receipts)
+    robustness.main()
     plotting.main()
 
 

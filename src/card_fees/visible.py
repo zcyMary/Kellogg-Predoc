@@ -6,7 +6,7 @@ Adapted from zcyMary/card-fees, code/2_visible.py.
 import pandas as pd
 
 from . import discount_audit, surcharge_audit
-from .paths import BUILD
+from .paths import BUILD, TABLES
 
 DAY1 = pd.Timestamp("2025-04-01")
 
@@ -115,8 +115,23 @@ def main() -> pd.DataFrame:
     charged = card[card["surcharge"] > 0]
     rate = charged["surcharge"] / charged["item"] * 100
     rate = rate.groupby(charged["merchant_id"]).median().round(1)
-    on_debit = charged.loc[charged["funding"] == "debit", "merchant_id"].nunique()
-    print("surcharge on debit cards:", on_debit, "| above 3%:", (rate > 3).sum())
+    debit = charged.loc[charged["funding"].isin(["debit", "prepaid"])]
+    on_debit = rate.index.isin(debit["merchant_id"])
+    above = rate > 3
+    rules = pd.Series(
+        {
+            "Surcharging merchants": len(rate),
+            "Charge debit or prepaid cards": on_debit.sum(),
+            "Median rate above 3%": above.sum(),
+            "Both": (on_debit & above).sum(),
+            "Either": (on_debit | above).sum(),
+        },
+        name="merchants",
+    )
+    rules.index.name = "group"
+    rules.to_csv(TABLES / "surcharge_rules.csv")
+    print(rules.to_string())
+    print("surcharge rates:", rate.value_counts().sort_index().to_dict())
 
     items = lines[(lines["type"] == "item") & (lines["amount"] > 0)]
     items.to_parquet(BUILD / "items.parquet")
