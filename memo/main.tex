@@ -1,0 +1,111 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in,letterpaper]{geometry}
+\usepackage{graphicx,booktabs,setspace}
+\setstretch{1.17}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\raggedbottom
+\newcommand{\topic}[1]{\par\medskip{\large\bfseries #1}\par}
+\newcommand{\negnum}[1]{\raisebox{.24em}{\rule{.58em}{.45pt}}#1}
+\begin{document}
+{\large\bfseries What do merchants do about card fees?}\par
+\textrm{Evidence from 1,000 food and drink merchants, April--September 2025}
+
+By September 30, I estimate that 318 merchants used at least one practice, up from 225 on April 1. Dual pricing was the most common and grew the most. Of the 93 merchants first adopting a practice, 88 did so from May through August. Across all four practices, adopters saw their share of orders involving a card fall relative to merchants with no detected practice. The data cannot establish how much of that decline the practices caused.
+
+\topic{1. How common is each practice?}
+By September 30, 11.9\% of merchants appeared to charge higher item prices for card purchases, 9.0\% to set a card minimum, 6.3\% to add a card surcharge and 6.2\% to offer a cash discount (Table 1). Sixteen merchants used two practices. Counting each merchant once gives 31.8\% overall.
+
+\textbf{Establishing what was paid.} A receipt can identify a fee only if it belongs to the right payment. I combined split payments by order and summed receipt line amounts, which already include quantity. After standardizing order IDs, all 1,349,612 matched orders agreed to the cent. Shifting payment order IDs by one produced even more matches, but only 408 totals agreed. This check ruled out relying on match counts alone.
+
+I kept 141,622 paid orders without receipts for payment analysis and excluded 41,174 receipts without payments. I standardized merchant IDs and kept the more specific industry code in 15 directory conflicts. The 20 merchants without a code remain in the denominator. A merchant counts once regardless of sales volume.
+
+\textbf{Identifying receipt adjustments.} I matched receipts with positive merchandise subtotals to single-tender payments. I looked for cash discounts on cash orders and nonzero surcharge amounts on credit, debit and prepaid orders. The 16 labels grouped under six surcharge patterns never appeared as nonzero fees on cash orders. Generic service fees appeared on both tenders. Excluding convenience fees lowered the estimate from 63 to 55 merchants. I retained them because none of the eight merchants charged them on eligible cash orders after they appeared on cards.
+
+\textbf{Which cards incurred a fee?} Of the 63 merchants, 33 charged only credit cards and 30 charged all three types. None charged exactly two. All 63 had eligible orders of every type from their estimated start onward. Across these merchants, 72.1\% of eligible card orders carried a fee from the first observed surcharge onward. The remaining orders were debit or prepaid purchases at credit-only merchants. Missing receipts can still delay detection.
+
+\newpage
+\textbf{Detecting two prices for the same item.} A higher card bill could mean a larger basket. I compared unit prices within each merchant and item description, excluding tax, tips, separate adjustments and mixed payments. I removed log prices more than 0.10 from the item median and adjusted for weekday, hour and week. I required at least 30 item lines per tender, leaving 953 merchants with enough information.
+
+A single price gap for six months can obscure a midyear change. I compared no gap, a constant gap and a gap that could change once, penalizing extra parameters. At M1135, the full-period gap was only 2.51 standard errors above zero. Allowing a break in late June raised the subsequent estimate to 5.82 standard errors. I required at least four for the selected gap. Similar descriptions may still cover different products, and 47 merchants could not be tested.
+
+\textbf{Detecting a minimum.} The files record completed payments, so I cannot observe a refusal. Instead, I looked for a jump in the fraction of orders paid entirely by card across a possible minimum. I compared the three dollars on either side of \$5, \$10, \$15, \$20 and \$25, requiring ten orders per side. At M2317 the share rose from 39\% just below \$15 to 87\% just above it.
+
+Of 987 testable merchants, 90 had a largest jump of at least five standard errors. Lowering that cutoff to 3.5 adds 38 candidates. I kept the stricter rule because searching five amounts creates opportunities for chance jumps. This estimate is particularly uncertain. A rule based on the pretax subtotal can be blurred by tips and tax in the final payment, and other thresholds escape the search.
+
+\topic{2. Did the practices become more common? When?}
+Using these merchant classifications, I compared April 1 with September 30. All four estimated shares rose. Dual pricing gained 4.1 percentage points, surcharges 2.3, cash discounts 2.2 and minimums 1.5. The share using any practice rose 9.3 points. First adoption peaked in May at 25 merchants, closely followed by July at 24 (Table 2).
+
+\textbf{Dating the change.} I dated each card type separately, then took the earliest estimated start. For each type and for cash discounts, an adjustment on the first eligible day counted as present on April 1. Otherwise I used its first appearance. Adding debit and prepaid cards to a credit-only check moved two starts one day earlier, within the same weeks. The merchant count stayed at 63. For prices and minimums I searched weekly breaks from weeks 2 through 24, counting April 1 as the start of week zero. I dated a changing price gap to the selected week if the earlier estimate was below two standard errors. For minimums I compared a persistent jump with one emerging as small orders shifted away from cards. At M2317 the estimated break falls in late May. I would not assign an exact day to a weekly estimate.
+\newpage
+\textbf{Counting merchants over time.} I carried each detected practice forward and used the earliest of a merchant's four dates to count first adoption. M1135 already had a minimum when it added dual pricing in June. It contributes to June's dual-pricing count only. Eight such additions explain why 101 starts produced 93 new users.
+
+July led in individual starts, with 16 dual-pricing starts among 26 starts. May led in first-time users. Cash discounts peaked later, in August (Figures 1 and 2). Only two first starts appear in September. Late changes have fewer subsequent observations, and the weekly search ends before month-end. The curves assume persistence, so they cannot reveal exits or establish that adoption stalled.
+\textbf{Could merchants have stopped?} I repeated the tests independently for 26 full weeks (Table 4). Two apparent surcharge exits occurred at credit-only merchants during weeks with only debit purchases. Fees returned the following week in both cases. I found no observed cash discount exits. In the last full week, 58 merchants showed discounts and four other estimated users had no eligible cash receipt.
+
+Weekly tests for dual pricing and minimums covered only 22.1\% and 12.6\% of merchant-weeks. At M1078 the price test passed, failed and passed again in three weeks. I retained the longer-window estimates because weekly tests often lacked data or lost precision. Persistence remains an assumption, especially for these two practices.
+
+\topic{3. How did card use change after adoption?}
+Relative to merchants with no detected practice, the card share of orders fell by 6.6 percentage points for dual pricing, 11.9 for minimums, 4.7 for surcharges and 7.8 for cash discounts (Table 3). The 318 merchants using any practice by September 30 accounted for 26.1\% of September card dollars. This includes their entire month of card sales, even before a September start. It measures exposure, not lost revenue.
+
+\textbf{Comparing like dates.} I used each new practice's own start, including second practices. Among positive orders, I counted any card payment, including split payments, because the processor handles the card portion. I compared up to eight weeks before with seven after, omitted the transition week and required 30 orders on each side.
+
+For each adopter I subtracted the change over the same observed weeks at the 682 merchants with no detected practice. I pooled the adopter's orders within each window. For the comparison group I pooled orders each week, then averaged weekly shares within each window. This removes a common calendar movement, although busy weeks receive different weights. I averaged the adjusted changes equally across adopters of each practice.
+
+\textbf{Limits of the comparison.} Merchants may change policy in response to changing demand. Minimums are especially difficult to interpret because low card use on small orders helped identify them. The largest decline is therefore the least independent evidence of a behavioral response. A shift in order share alone cannot tell us whether customers switched to cash, spent less or left.
+
+\topic{What I would investigate next}
+I would verify start dates against merchant settings and check whether card shares were already falling before adoption. I would then compare card dollars and total sales around verified dates to distinguish payment substitution from a decline in business.
+\newpage
+\singlespacing
+\topic{Tables}
+\textbf{Table 1. Estimated prevalence among 1,000 merchants}\par
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Practice & Apr 1 & Sep 30 & Starts & Apr share & Sep share\\\midrule
+Dual pricing&78&119&41&7.8\%&11.9\%\\
+Card minimum&75&90&15&7.5\%&9.0\%\\
+Card surcharge&40&63&23&4.0\%&6.3\%\\
+Cash discount&40&62&22&4.0\%&6.2\%\\\midrule
+Any practice&225&318&93&22.5\%&31.8\%\\\bottomrule\end{tabular*}
+{\normalsize Counts include inferred practices. The last row counts each merchant at its earliest start. Merchants without enough evidence remain in the denominator.}\par\bigskip
+\textbf{Table 2. New starts by month, excluding baseline users}\par
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Month & Dual pricing & Minimum & Surcharge & Discount & First adoption\\\midrule
+April&3&0&0&0&3\\May&10&3&5&7&25\\June&9&5&7&3&21\\July&16&5&4&1&24\\August&3&2&6&10&18\\September&0&0&1&1&2\\\midrule
+Total&41&15&23&22&93\\\bottomrule\end{tabular*}
+{\normalsize The first four columns count new practices. The final column counts only merchants with no earlier practice, regardless of which practice they adopted.}\par\bigskip
+\textbf{Table 3. Change in the share of orders involving a card}\par
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Practice & Adopters & Adjusted change (pp) & Std. error (pp)\\\midrule
+Dual pricing&41&\negnum{6.6}&1.1\\Card minimum&15&\negnum{11.9}&1.7\\Card surcharge&23&\negnum{4.7}&1.3\\Cash discount&22&\negnum{7.8}&1.3\\\bottomrule\end{tabular*}
+{\normalsize Each change is the mean within-merchant change less the contemporaneous comparison change, in percentage points. Standard errors divide the cross-merchant standard deviation of adjusted changes by the square root of the group size. They omit uncertainty in classification, timing and shared comparison trends.}
+\newpage
+\topic{Figures}
+\textbf{Figure 1. Estimated prevalence over time}\par
+\includegraphics[width=.91\linewidth]{../results/figures/prevalence.png}\par
+{\normalsize Each line counts merchants from their estimated start onward, divided by 1,000. The lines overlap in membership. Weekly start estimates can create discrete steps.}\par\bigskip
+\textbf{Figure 2. Timing of new practices}\par
+\includegraphics[width=.91\linewidth]{../results/figures/starts.png}\par
+{\normalsize Bars count starts by practice, including additions at existing users. For the number of merchants adopting for the first time, see the final column of Table 2.}
+\newpage
+\topic{Table 4. Can weekly observations identify exits?}
+I reclassified each practice using only transactions from that week. Each row covers 1,000 merchants over 26 complete weeks from April 1 through September 29. September 30 is a single day and is excluded here.
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Practice & Detected & No signal & Unknown & Coverage & 1 to 0\\\midrule
+Card surcharge & 1,336 & 24,660 & 4 & 99.98\% & 2\\
+Cash discount & 1,194 & 22,525 & 2,281 & 91.2\% & 0\\
+Dual pricing & 173 & 5,583 & 20,244 & 22.1\% & 66\\
+Card minimum & 23 & 3,244 & 22,733 & 12.6\% & 10\\\bottomrule
+\end{tabular*}
+
+\textbf{How to read the table.} The first three columns count merchant-weeks. Coverage is the share of 26,000 merchant-weeks with an evaluable test. The final column counts changes from a positive test to a negative test in adjacent weeks for the same merchant. A negative test means the evidence fell short of the rule. A missing week cannot trigger an exit.
+
+\textbf{Receipt evidence.} A week counted as positive if at least one eligible order showed the adjustment. I used all three card types for surcharges and cash payments for discounts. Requiring five eligible orders instead of one reduced coverage to 99.3\% for surcharges and 62.5\% for discounts. Under this stricter rule, one apparent surcharge exit remained.
+
+\textbf{Why the card mix matters.} M3365 had three eligible card orders in the week of May 20 and M7857 had ten in the week of June 3. All were debit purchases. Neither merchant ever applied the fee to debit cards in the sample. The five-order rule drops the first week but still labels the second as a negative test.
+
+\textbf{Price and minimum tests.} I repeated the same-item price comparison within each week, adjusting for hour and weekday and requiring 30 item lines per tender. The card premium had to reach four standard errors. For minimums, I retained the five candidate amounts, ten orders per side and a five-standard-error cutoff. Weeks without an estimable test are unknown.
+
+\textbf{An example of instability.} At M1078 the price statistics were 4.19, 1.74 and 4.30 in weeks 18 through 20. The indicator therefore changed from one to zero and back. The records cannot distinguish a temporary policy change from an imprecise weekly estimate. The 66 downward switches are test outcomes, not a count of confirmed exits.
+\end{document}

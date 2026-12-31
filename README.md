@@ -2,6 +2,8 @@
 
 This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use.
 
+Read the [research memo](memo/main.pdf) or its [LaTeX source](memo/main.tex).
+
 ## 1. Set up the project
 
 Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
@@ -31,7 +33,7 @@ python run_all.py
 
 ## 2. Read the results
 
-The 42 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
+The 47 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
 
 | Path | What it contains |
 | --- | --- |
@@ -45,10 +47,15 @@ The 42 files below are grouped by purpose. Paths are relative to `results/`. The
 | `build/description_audit.csv` | All normalized receipt labels, line frequencies, candidate flags, pattern assignments and payment counts |
 | `build/fee_candidates.csv` | Broad text screen, including possible false positives such as general service fees |
 | `build/surcharge_patterns.csv` | Distinct orders by payment type and merchants for each surcharge pattern |
-| `build/surcharge_review.csv` | Unmatched descriptions seen on credit orders but never on pure cash orders, for manual review |
+| `build/surcharge_review.csv` | Unmatched descriptions seen on any pure card orders but never on pure cash orders, for manual review |
 | `build/surcharge_sensitivity.csv` | Merchant prevalence with and without convenience fees |
-| `build/convenience_check.csv` | Eligible cash orders and convenience fees at the same merchants from first credit fee onward |
-| `build/surcharge_evidence.csv` | First observed surcharge and how often it appeared on eligible credit card orders from that date |
+| `build/convenience_check.csv` | Eligible cash orders and convenience fees at the same merchants from first card fee onward |
+| `build/surcharge_combinations.csv` | Counts for all seven combinations of card types with observed surcharges, plus merchants with no observed surcharge among those with eligible card orders |
+| `build/surcharge_funding.csv` | Eligible orders, surcharge hits and timing by credit, debit and prepaid card, with flags for additional merchants and earlier starts |
+| `build/merchant_week.csv` | Weekly detections, test statistics and missing evidence by merchant for Table 4 |
+| `build/weekly_summary.csv` | Weekly counts and changes in detection status, including the one-day final week |
+| `tables/full_weeks.csv` | Coverage and transitions across 26 complete weeks. The suffix _5 requires five eligible orders |
+| `build/surcharge_evidence.csv` | First observed surcharge and how often it appeared on eligible card orders across all funding types from that date |
 | `build/discount_evidence.csv` | First observed cash discount and how often it appeared on eligible cash orders from that date |
 | `build/flat_evidence.csv` | General fees checked separately to avoid counting them as card surcharges |
 | `build/dual_evidence.csv` | Estimated card price premium, test statistics and candidate start date for each merchant assessed |
@@ -79,7 +86,11 @@ The identification rules follow [card-fees](https://github.com/zcyMary/card-fees
 
 ### Checking the surcharge dictionary
 
-The analysis runs all six checks in `surcharge_audit.py` through `visible.py`. It inventories normalized labels, screens broadly for potential fees, compares payment types, groups variants under six analyst-selected patterns, searches outside the dictionary and reruns the count without convenience fees. The raw distinct count prints in the analysis log. The inventory counts all receipt lines. Payment columns count distinct matched orders with a nonzero line, including split payments separately. The sensitivity check uses the main eligible credit orders and all payment merchants as its denominator. A label absent from cash orders may still be a tip or a rarely purchased item. The review list is evidence to inspect, not an automatic classification.
+The analysis runs all six checks in `surcharge_audit.py` through `visible.py`. It inventories normalized labels, screens broadly for potential fees, compares payment types, groups variants under six analyst-selected patterns, searches outside the dictionary and reruns the count without convenience fees. The raw distinct count prints in the analysis log. The inventory counts all receipt lines. Payment columns count distinct matched orders with a nonzero line, including split payments separately. The sensitivity check uses the main eligible card orders and all payment merchants as its denominator. A label absent from cash orders may still be a tip or a rarely purchased item. The review list is evidence to inspect, not an automatic classification.
+
+### Checking debit and prepaid cards
+
+For each funding type, apply the same nonzero fee rule to matched, single-tender orders with positive merchandise subtotals. The first observed fee is recorded separately from the estimated start. A fee on the first eligible day for that card type is assigned to April 1. The main surcharge date is the earliest of these estimates (`any_start`). Earlier debit orders without fees cannot rule out an existing credit-only surcharge. Counts ending in `_eligible_after` include the start day and show whether each type was observed after adoption. Compare these counts with the corresponding hits. The flags `additional` and `earlier` compare the main all-card estimate with the credit-only benchmark.
 
 ### Reading the tables
 

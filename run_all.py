@@ -50,10 +50,21 @@ def main() -> None:
     from card_fees import linkage
 
     linkage.prepare()
-    from card_fees import card_minimum, dual_pricing, plotting, summary, visible
+    from card_fees import (
+        card_minimum,
+        dual_pricing,
+        plotting,
+        summary,
+        visible,
+        weekly,
+    )
 
-    for module in [visible, dual_pricing, card_minimum, summary, plotting]:
-        module.main()
+    receipts = visible.main()
+    dual_pricing.main()
+    card_minimum.main()
+    summary.main()
+    weekly.main(receipts)
+    plotting.main()
 
 
 if __name__ == "__main__":

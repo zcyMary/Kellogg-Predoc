@@ -11,19 +11,26 @@ from .paths import BUILD
 DAY1 = pd.Timestamp("2025-04-01")
 
 
-def find_start(eligible: pd.DataFrame, fee: str) -> pd.Series:
-    """First day each merchant uses the fee. Day 1 if it is there from the first order."""
+def find_start(
+    eligible: pd.DataFrame, fee: str, dates: pd.Series | None = None
+) -> pd.Series:
+    """Save observed evidence separately from baseline-adjusted adoption dates."""
     used = eligible[eligible[fee] != 0]
     start = used.groupby("merchant_id")["date"].min()
-    first_order = eligible.groupby("merchant_id")["date"].min()
-    in_place = start == first_order.reindex(start.index)
+    if dates is None:
+        first_order = eligible.groupby("merchant_id")["date"].min()
+        dates = start.mask(start.eq(first_order.reindex(start.index)), DAY1)
+    elif not dates.index.equals(start.index):
+        raise ValueError(
+            "Funding dates disagree with observed surcharge merchants."
+        )
     after = eligible[eligible["date"] >= eligible["merchant_id"].map(start)]
     print(
         fee,
         "| merchants:",
         len(start),
         "| new:",
-        (~in_place).sum(),
+        (dates > DAY1).sum(),
         "| share of later orders with it:",
         (after[fee] != 0).mean(),
     )
@@ -34,10 +41,10 @@ def find_start(eligible: pd.DataFrame, fee: str) -> pd.Series:
             "adherence": after[fee].ne(0).groupby(after.merchant_id).mean(),
         }
     ).to_csv(BUILD / f"{fee}_evidence.csv")
-    return start.mask(in_place, DAY1)
+    return dates
 
 
-def main() -> None:
+def main() -> pd.DataFrame:
     """Identify receipt fees and cash discounts from first observed use."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
     lines = pd.read_parquet(BUILD / "lines.parquet")
@@ -75,11 +82,16 @@ def main() -> None:
     orders = orders[(orders["tender"] != "SPLIT") & (orders["item"] > 0)]
     card = orders[orders["tender"] == "CARD"]
     cash = orders[orders["tender"] == "CASH"]
-    credit = card[card["funding"] == "credit"]
-
-    surcharge = find_start(credit, "surcharge")
+    funding = surcharge_audit.funding_check(card, DAY1)
+    surcharge = find_start(card, "surcharge", funding.any_start.dropna())
+    print(
+        "Additional merchants:",
+        funding.additional.sum(),
+        "| earlier starts:",
+        funding.earlier.sum(),
+    )
     sensitivity = surcharge_audit.sensitivity(
-        lines, pattern, credit, cash, merchant_count
+        lines, pattern, card, cash, merchant_count
     )
     if sensitivity.loc[0, "merchants"] != len(surcharge):
         raise ValueError("Surcharge audit disagrees with the adoption list.")
@@ -100,8 +112,15 @@ def main() -> None:
     charged = card[card["surcharge"] > 0]
     rate = charged["surcharge"] / charged["item"] * 100
     rate = rate.groupby(charged["merchant_id"]).median().round(1)
-    on_debit = charged.loc[charged["funding"] == "debit", "merchant_id"].nunique()
-    print("surcharge on debit cards:", on_debit, "| above 3%:", (rate > 3).sum())
+    on_debit = charged.loc[
+        charged["funding"] == "debit", "merchant_id"
+    ].nunique()
+    print(
+        "surcharge on debit cards:", on_debit, "| above 3%:", (rate > 3).sum()
+    )
 
     items = lines[(lines["type"] == "item") & (lines["amount"] > 0)]
     items.to_parquet(BUILD / "items.parquet")
+    return orders[
+        ["merchant_id", "week", "tender", "funding", "surcharge", "discount"]
+    ]

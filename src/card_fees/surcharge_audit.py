@@ -49,7 +49,8 @@ def compare(labels, lines, text, orders):
     payment_counts(matched, "pattern").to_csv(BUILD / "surcharge_patterns.csv")
 
     # Search the entire vocabulary, even labels missed by the broad text screen.
-    outside = inventory.pattern.isna() & inventory.credit.gt(0) & inventory.CASH.eq(0)
+    on_card = inventory[["credit", "debit", "prepaid"]].sum(axis=1).gt(0)
+    outside = inventory.pattern.isna() & on_card & inventory.CASH.eq(0)
     inventory[outside].to_csv(BUILD / "surcharge_review.csv")
     print(
         "Normalized labels, candidates, matched labels, review:",
@@ -60,7 +61,7 @@ def compare(labels, lines, text, orders):
     )
 
 
-def sensitivity(lines, pattern, credit, cash, merchant_count):
+def sensitivity(lines, pattern, card, cash, merchant_count):
     """Step 6. Reapply the nonzero order rule with and without convenience fees."""
     rows = []
     for rule, keep in [
@@ -68,15 +69,15 @@ def sensitivity(lines, pattern, credit, cash, merchant_count):
         ("Without convenience fee", pattern.notna() & pattern.ne("convenience fee")),
     ]:
         fees = lines[keep].groupby("order_id").amount.sum()
-        hit = credit.order_id.map(fees).fillna(0).ne(0)
-        n = credit.loc[hit, "merchant_id"].nunique()
+        hit = card.order_id.map(fees).fillna(0).ne(0)
+        n = card.loc[hit, "merchant_id"].nunique()
         rows.append([rule, n, merchant_count, 100 * n / merchant_count])
     result = pd.DataFrame(rows, columns=["rule", "merchants", "denominator", "percent"])
     result.to_csv(BUILD / "surcharge_sensitivity.csv", index=False)
 
     convenience = lines[pattern.eq("convenience fee")].groupby("order_id").amount.sum()
     first = (
-        credit[credit.order_id.map(convenience).fillna(0).ne(0)]
+        card[card.order_id.map(convenience).fillna(0).ne(0)]
         .groupby("merchant_id")
         .date.min()
     )
@@ -91,3 +92,50 @@ def sensitivity(lines, pattern, credit, cash, merchant_count):
     )
     check.to_csv(BUILD / "convenience_check.csv")
     return result
+
+
+def funding_check(card, day1):
+    """Estimate starts by funding type and retain the earliest for each merchant."""
+    kinds = ["credit", "debit", "prepaid"]
+    if not card.funding.isin(kinds).all():
+        raise ValueError("Review unclassified card funding before comparing starts.")
+    detail = pd.DataFrame(index=card.groupby("merchant_id").size().index)
+    for kind in kinds:
+        x = card.loc[card.funding == kind, ["merchant_id", "date", "surcharge"]]
+        hit = x[x.surcharge.ne(0)]
+        first = x.groupby("merchant_id").date.min()
+        observed = hit.groupby("merchant_id").date.min()
+        detail[kind + "_eligible"] = (
+            x.groupby("merchant_id").size().reindex(detail.index, fill_value=0)
+        )
+        detail[kind + "_hits"] = (
+            hit.groupby("merchant_id").size().reindex(detail.index, fill_value=0)
+        )
+        detail[kind + "_first_hit"] = observed
+        detail[kind + "_start"] = observed.mask(
+            observed.eq(first.reindex(observed.index)), day1
+        )
+
+    # A fee-free debit order cannot rule out an existing credit-only fee.
+    detail["any_start"] = detail[[k + "_start" for k in kinds]].min(axis=1)
+    detail["additional"] = detail.credit_start.isna() & detail.any_start.notna()
+    detail["earlier"] = detail.any_start.lt(detail.credit_start)
+    after = card[card.date.ge(card.merchant_id.map(detail.any_start))]
+    counts = after.groupby(["merchant_id", "funding"]).size().unstack(fill_value=0)
+    for kind in kinds:
+        detail[kind + "_eligible_after"] = counts.reindex(
+            index=detail.index, columns=kinds, fill_value=0
+        )[kind]
+    combinations = pd.MultiIndex.from_product([[False, True]] * 3, names=kinds)
+    flags = detail[[k + "_hits" for k in kinds]].gt(0)
+    flags.columns = kinds
+    detail["observed_types"] = flags.apply(
+        lambda row: " + ".join(row.index[row]) or "none", axis=1
+    )
+    summary = (
+        flags.value_counts().reindex(combinations, fill_value=0).rename("merchants")
+    )
+    summary.to_csv(BUILD / "surcharge_combinations.csv")
+    print(summary.to_string())
+    detail.to_csv(BUILD / "surcharge_funding.csv")
+    return detail
