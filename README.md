@@ -2,9 +2,17 @@
 
 This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use.
 
-## How the project fits together
+## 1. Set up the project
 
-Run `pixi run --locked analysis` to reproduce the analysis from the three raw files. The [notebook](notebook/exploratory_analysis_and_linkage.ipynb) is optional. Both commands rebuild the linked orders independently.
+Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
+
+### Set up and run the project with Pixi
+
+1. **Install [Pixi](https://github.com/prefix-dev/pixi#installation) if needed.** Run the command for your operating system, then reopen your terminal.
+   - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
+   - Windows (PowerShell): `winget install prefix-dev.pixi`
+2. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
+3. **Run the project.** From the same folder, use the second row below to reproduce the full analysis. The [notebook](notebook/exploratory_analysis_and_linkage.ipynb) and tests are optional.
 
 | Step | Command | Reads | Writes |
 | --- | --- | --- | --- |
@@ -12,18 +20,9 @@ Run `pixi run --locked analysis` to reproduce the analysis from the three raw fi
 | Identify practices and analyse card use | `pixi run --locked analysis` | Three raw files | The linked orders, receipt lines and linkage checks, classification evidence, adoption dates, summary tables and figures |
 | Test the linkage rules | `pixi run --locked test` | Small examples defined in the tests | Test status in the terminal only |
 
-## 1. Set up the project
+### Alternative setup with pip
 
-Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
-
-### Install Pixi and set up the project environment
-
-1. **Install [Pixi](https://github.com/prefix-dev/pixi#installation) if needed.** Run the command for your operating system, then reopen your terminal.
-   - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
-   - Windows (PowerShell): `winget install prefix-dev.pixi`
-2. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
-
-Alternatively, to run the analysis alone with Python 3.12 in a fresh environment, use the following commands. They produce the same analysis outputs as the Pixi analysis task.
+To run the analysis alone with Python 3.12 in a fresh environment, use the following commands. They produce the same analysis outputs as the Pixi analysis task.
 
 ```sh
 python -m pip install -r requirements.txt
