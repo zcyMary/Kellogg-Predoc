@@ -22,9 +22,11 @@ Copy the original `data/` directory from the [exercise files](https://github.com
 | Identify practices and analyse card use | `pixi run --locked analysis` | Three raw files | The linked orders, receipt lines and linkage checks, classification evidence, adoption dates, summary tables and figures |
 | Test the main rules | `pixi run --locked test` | Small examples defined in the tests | Test status in the terminal only |
 
+The lock file covers Windows, macOS (Intel and Apple silicon) and Linux (x86-64 and ARM). It installs with Pixi 0.40 or later, tested up to 0.87. Recent versions may suggest upgrading the lock file. The message is harmless and needs no action.
+
 ### Alternative setup with pip
 
-To run the analysis alone with Python 3.12 in a fresh environment, use the following commands. They produce the same analysis outputs as the Pixi analysis task.
+To run the analysis without Pixi, use Python 3.12 or later in a fresh environment and run the following commands. They produce the same analysis outputs as the Pixi analysis task.
 
 ```sh
 python -m pip install -r requirements.txt
