@@ -6,9 +6,10 @@ Adapted from zcyMary/card-fees, code/3_dual.py.
 import numpy as np
 import pandas as pd
 
+from .config import BREAKS, DAY1, SETTINGS
 from .paths import BUILD
 
-DAY1 = pd.Timestamp("2025-04-01")
+RULES = SETTINGS.dual_pricing
 
 
 def remove_time(x: pd.DataFrame, columns: np.ndarray) -> tuple[np.ndarray, int]:
@@ -42,8 +43,9 @@ def find_dual(x: pd.DataFrame) -> dict:
     n, card, week = len(x), x["card"].to_numpy(), x["week"].to_numpy()
     weeks = [
         w
-        for w in range(2, 25)
-        if card[week < w].sum() >= 20 and card[week >= w].sum() >= 20
+        for w in BREAKS
+        if min(card[week < w].sum(), card[week >= w].sum())
+        >= RULES.min_lines_per_side
     ]
     before = [card * (week < w) for w in weeks]
     after = [card * (week >= w) for w in weeks]
@@ -69,7 +71,11 @@ def find_dual(x: pd.DataFrame) -> dict:
         score = n * np.log(sse2 / n) + 2 * np.log(n)
         if score < best:
             best = score
-            start = DAY1 + pd.Timedelta(weeks=w) if t2[0] < 2 else DAY1
+            start = (
+                DAY1 + pd.Timedelta(weeks=w)
+                if t2[0] < RULES.prior_cutoff
+                else DAY1
+            )
             result.update(
                 premium=b2[1],
                 t=t2[1],
@@ -95,7 +101,7 @@ def main() -> None:
 
     same_item = ["merchant_id", "description"]
     middle = items.groupby(same_item)["price"].transform("median")
-    items = items[(items["price"] - middle).abs() <= 0.10]
+    items = items[(items["price"] - middle).abs() <= RULES.max_price_gap]
     items["price"] = items["price"] - items.groupby(same_item)[
         "price"
     ].transform("mean")
@@ -103,21 +109,26 @@ def main() -> None:
 
     results = {}
     for merchant, x in items.groupby("merchant_id"):
-        if x["card"].sum() >= 30 and (1 - x["card"]).sum() >= 30:
+        if min(x["card"].sum(), (1 - x["card"]).sum()) >= RULES.min_lines:
             results[merchant] = find_dual(x)
     results = pd.DataFrame(results).T
     results.index.name = "merchant_id"
 
     results.to_csv(BUILD / "dual_evidence.csv")
     # Practices are carried forward, so a clear gap before a break also counts.
-    earlier = (results["t_before"] >= 4) & (results["t"] < 4)
-    dual = results[(results["t"] >= 4) | earlier]
+    earlier = (results["t_before"] >= RULES.cutoff) & (
+        results["t"] < RULES.cutoff
+    )
+    dual = results[(results["t"] >= RULES.cutoff) | earlier]
     print("dual pricing:", len(dual), "| new:", (dual["start"] > DAY1).sum())
     print("median premium (%):", round(dual["premium"].median() * 100, 2))
 
     check = results[results.index.isin(visible["merchant_id"])]
     print(
-        "check group:", len(check), "| also flagged:", (check["t"] >= 4).sum()
+        "check group:",
+        len(check),
+        "| also flagged:",
+        (check["t"] >= RULES.cutoff).sum(),
     )
 
     faded = results[earlier]

@@ -6,20 +6,22 @@ Adapted from zcyMary/card-fees, code/4_minimum.py.
 import numpy as np
 import pandas as pd
 
+from .config import BREAKS, DAY1, SETTINGS
 from .paths import BUILD
 
-DAY1 = pd.Timestamp("2025-04-01")
+RULES = SETTINGS.card_minimum
 
 
-AMOUNTS = [5, 10, 15, 20, 25]
-CUTOFF = 5
-BREAKS = range(2, 25)
+AMOUNTS = RULES.amounts
+BAND = RULES.band
+MIN_ORDERS = RULES.min_orders
+CUTOFF = RULES.cutoff
 
 
 def scan(orders: pd.DataFrame, amount: int) -> pd.DataFrame:
-    """Compare card shares $3 either side, for all weeks and after each break."""
+    """Compare card shares either side, for all weeks and after each break."""
     near = orders[
-        (orders["paid"] >= amount - 3) & (orders["paid"] < amount + 3)
+        (orders["paid"] >= amount - BAND) & (orders["paid"] < amount + BAND)
     ]
     side = np.where(near["paid"] < amount, "below", "above")
     counts = near.groupby(["merchant_id", side, "week"])["by_card"].agg(
@@ -34,7 +36,7 @@ def scan(orders: pd.DataFrame, amount: int) -> pd.DataFrame:
         kept = [w for w in range(27) if w >= week]
         cards = grid["sum"][kept].sum(axis=1).unstack(fill_value=0)
         size = grid["size"][kept].sum(axis=1).unstack(fill_value=0)
-        enough = (size["below"] >= 10) & (size["above"] >= 10)
+        enough = (size["below"] >= MIN_ORDERS) & (size["above"] >= MIN_ORDERS)
         cards, size = cards[enough], size[enough]
         share = cards / size
         p = cards.sum(axis=1) / size.sum(axis=1)
@@ -91,7 +93,7 @@ def main() -> None:
     best["z_full"] = full["z"]
     best.to_csv(BUILD / "minimum_evidence.csv")
     minimum = best[best["z"] >= CUTOFF].copy()
-    missed = (best["z"] >= 3.5) & (best["z"] < CUTOFF)
+    missed = (best["z"] >= RULES.near_cutoff) & (best["z"] < CUTOFF)
     print(
         "card minimum:",
         len(minimum),
@@ -109,15 +111,15 @@ def main() -> None:
     def find_start(merchant: str, amount: int) -> pd.Timestamp:
         """Compare two stories: always there, or starting in some week."""
         x = orders[orders["merchant_id"] == merchant]
-        x = x[(x["paid"] >= amount - 3) & (x["paid"] < amount + 3)]
+        x = x[(x["paid"] >= amount - BAND) & (x["paid"] < amount + BAND)]
         above, below = x[x["paid"] >= amount], x[x["paid"] < amount]
         start = DAY1
         best = -2 * (
             fit(above["by_card"]) + fit(below["by_card"])
         ) + 2 * np.log(len(x))
-        for w in range(2, 25):
+        for w in BREAKS:
             early, late = below[below["week"] < w], below[below["week"] >= w]
-            if len(early) < 10 or len(late) < 10:
+            if len(early) < MIN_ORDERS or len(late) < MIN_ORDERS:
                 continue
             normal = pd.concat([above["by_card"], early["by_card"]])
             score = -2 * (fit(normal) + fit(late["by_card"])) + 3 * np.log(

@@ -31,6 +31,10 @@ python -m pip install -r requirements.txt
 python run_all.py
 ```
 
+### Change a setting
+
+Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), with a comment for each. `src/card_fees/config.py` reads the file and stops the run if a setting is missing, misspelled or out of range. The memo is not regenerated, so its numbers match the settings supplied here.
+
 ## 2. Find the memo's numbers
 
 `run_all.py` prints a log and writes everything to `results/`.

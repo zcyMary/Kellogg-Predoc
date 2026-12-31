@@ -3,10 +3,12 @@
 import numpy as np
 import pandas as pd
 
+from .config import DAY1, LAST_DAY, SETTINGS
 from .paths import BUILD, TABLES
 
 KEY = ["merchant_id", "week"]
-FIRST = pd.Timestamp("2025-04-01")
+DUAL = SETTINGS.dual_pricing
+MINIMUM = SETTINGS.card_minimum
 
 
 def receipt_checks(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
@@ -37,7 +39,7 @@ def minimum_check(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
     x = orders[orders.paid > 0].copy()
     x["pure"] = x.tender.eq("CARD")
     tests = []
-    for amount in [5, 10, 15, 20, 25]:
+    for amount in MINIMUM.amounts:
 
         def side(lo: float, hi: float) -> pd.DataFrame:
             return (
@@ -46,16 +48,23 @@ def minimum_check(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
                 .pure.agg(["sum", "size"])
             )
 
-        a, b = side(amount - 3, amount), side(amount, amount + 3)
+        a, b = (
+            side(amount - MINIMUM.band, amount),
+            side(amount, amount + MINIMUM.band),
+        )
         rate = (a["sum"] + b["sum"]) / (a["size"] + b["size"])
         se = np.sqrt(rate * (1 - rate) * (1 / a["size"] + 1 / b["size"]))
         gap = b["sum"] / b["size"] - a["sum"] / a["size"]
         tests.append(
-            (gap / se).where((a["size"] >= 10) & (b["size"] >= 10) & (se > 0))
+            (gap / se).where(
+                (a["size"] >= MINIMUM.min_orders)
+                & (b["size"] >= MINIMUM.min_orders)
+                & (se > 0)
+            )
         )
     z = pd.concat(tests, axis=1).max(axis=1).reindex(panel.index)
     panel["best_z"] = z
-    panel["minimum"] = z.ge(5).astype("Int8").where(z.notna())
+    panel["minimum"] = z.ge(MINIMUM.cutoff).astype("Int8").where(z.notna())
 
 
 def dual_check(
@@ -69,12 +78,13 @@ def dual_check(
     x["logprice"] = np.log(x.amount / x.qty)
     groups = KEY + ["description"]
     med = x.groupby(groups).logprice.transform("median")
-    x = x[(x.logprice - med).abs() <= 0.10].copy()
+    x = x[(x.logprice - med).abs() <= DUAL.max_price_gap].copy()
     x["price"] = x.logprice - x.groupby(groups).logprice.transform("mean")
     x["card"] = x.tender.eq("CARD").astype(float)
     counts = x.groupby(KEY).card.agg(["sum", "size"])
     valid = counts[
-        (counts["sum"] >= 30) & (counts["size"] - counts["sum"] >= 30)
+        (counts["sum"] >= DUAL.min_lines)
+        & (counts["size"] - counts["sum"] >= DUAL.min_lines)
     ]
     panel["dual_t"] = np.nan
     for key, g in x.merge(valid.reset_index()[KEY], on=KEY).groupby(KEY):
@@ -90,16 +100,14 @@ def dual_check(
         if se > 1e-12:
             panel.loc[key, "dual_t"] = coef[-1] / se
     t = panel.dual_t
-    panel["dual"] = t.ge(4).astype("Int8").where(t.notna())
+    panel["dual"] = t.ge(DUAL.cutoff).astype("Int8").where(t.notna())
 
 
 def report(panel: pd.DataFrame, starts: pd.DataFrame) -> None:
     """Count weekly results and changes from detected to not detected."""
     data = panel.reset_index()
-    data["start"] = FIRST + pd.to_timedelta(data.week * 7, unit="D")
-    data["end"] = (data.start + pd.Timedelta(days=6)).clip(
-        upper=pd.Timestamp("2025-09-30")
-    )
+    data["start"] = DAY1 + pd.to_timedelta(data.week * 7, unit="D")
+    data["end"] = (data.start + pd.Timedelta(days=6)).clip(upper=LAST_DAY)
     data.to_csv(BUILD / "merchant_week.csv", index=False, na_rep="NA")
     rows = []
     for name, label in [

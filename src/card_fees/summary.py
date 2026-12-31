@@ -6,9 +6,10 @@ Adapted from zcyMary/card-fees, code/5_summary.py.
 import numpy as np
 import pandas as pd
 
+from .config import DAY1, LAST_DAY, SETTINGS
 from .paths import BUILD, TABLES
 
-DAY1 = pd.Timestamp("2025-04-01")
+WINDOW = SETTINGS.card_use
 
 
 def main() -> None:
@@ -101,9 +102,9 @@ def main() -> None:
         """Change in card share after the start, minus the change at merchants with no practice."""
         week = (start - DAY1).days // 7
         x = weekly[weekly["merchant_id"] == merchant]
-        before = x[x["week"].between(week - 8, week - 1)]
-        after = x[x["week"].between(week + 1, week + 7)]
-        if before["size"].sum() < 30 or after["size"].sum() < 30:
+        before = x[x["week"].between(week - WINDOW.weeks_before, week - 1)]
+        after = x[x["week"].between(week + 1, week + WINDOW.weeks_after)]
+        if min(before["size"].sum(), after["size"].sum()) < WINDOW.min_orders:
             return np.nan
         own_before = before["sum"].sum() / before["size"].sum()
         own_after = after["sum"].sum() / after["size"].sum()
@@ -122,7 +123,7 @@ def main() -> None:
     effect.to_csv(TABLES / "effect.csv", index=False)
     table.to_csv(BUILD / "starts_all.csv")
 
-    days = pd.date_range(DAY1, "2025-09-30", name="date")
+    days = pd.date_range(DAY1, LAST_DAY, name="date")
     daily = pd.DataFrame(index=days)
     for practice in table:
         counts = table[practice].value_counts().reindex(days, fill_value=0)

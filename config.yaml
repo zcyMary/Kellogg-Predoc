@@ -1,0 +1,51 @@
+# Analysis settings. Changing a value changes the results, so update the memo
+# after any change.
+
+study:
+  start: 2025-04-01
+  end: 2025-09-30
+  # Practices detected by week can start in any week from first to last.
+  first_break: 2
+  last_break: 24
+
+surcharge:
+  # Lowest network ceiling on credit surcharges, in percent.
+  rate_limit: 3
+
+dual_pricing:
+  # Standard errors that a card premium must reach.
+  cutoff: 4
+  # A premium this clear before a break means that the practice is not new.
+  prior_cutoff: 2
+  # Largest log distance from the item's median price.
+  max_price_gap: 0.10
+  # Item lines required for card and for cash.
+  min_lines: 30
+  # Card lines required on each side of a break.
+  min_lines_per_side: 20
+
+card_minimum:
+  # Purchase amounts tested, in dollars.
+  amounts: [5, 10, 15, 20, 25]
+  # Dollars compared on each side of an amount.
+  band: 3
+  # Orders required on each side.
+  min_orders: 10
+  # Standard errors that the jump in card use must reach.
+  cutoff: 5
+  # Looser cutoff, used only to count near misses.
+  near_cutoff: 3.5
+
+card_use:
+  weeks_before: 8
+  weeks_after: 7
+  # Orders required before and after adoption.
+  min_orders: 30
+
+robustness:
+  shuffles: 20
+  seed: 2025
+  # Largest order used when card use may rise with order size, in dollars.
+  max_paid: 60
+  # 0.1% critical value of a chi-squared with one degree of freedom.
+  weak_below: 10.83

@@ -3,11 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from .card_minimum import AMOUNTS, CUTOFF, scan, strongest
+from .card_minimum import AMOUNTS, BAND, CUTOFF, scan, strongest
+from .config import DAY1, SETTINGS
 from .paths import BUILD, TABLES
 
-DAY1 = pd.Timestamp("2025-04-01")
-DRAWS = 20
+RULES = SETTINGS.robustness
+WINDOW = SETTINGS.card_use
 
 
 def false_alarms(orders: pd.DataFrame, evidence: pd.DataFrame) -> pd.Series:
@@ -18,10 +19,11 @@ def false_alarms(orders: pd.DataFrame, evidence: pd.DataFrame) -> pd.Series:
     """
     failed = evidence.index[~(evidence["z_full"] >= CUTOFF)]
     x = orders[orders["merchant_id"].isin(failed)].copy()
-    x = x[x["paid"].between(2, 28, inclusive="left")]
-    rng = np.random.default_rng(2025)
+    lowest, highest = min(AMOUNTS) - BAND, max(AMOUNTS) + BAND
+    x = x[x["paid"].between(lowest, highest, inclusive="left")]
+    rng = np.random.default_rng(RULES.seed)
     counts = []
-    for _ in range(DRAWS):
+    for _ in range(RULES.shuffles):
         order = np.lexsort((rng.random(len(x)), x["merchant_id"]))
         shuffled = x.sort_values("merchant_id", kind="stable")
         shuffled["week"] = x["week"].to_numpy()[order]
@@ -50,7 +52,7 @@ def size_check(
 ) -> pd.DataFrame:
     """Test for a jump after letting card use rise smoothly with order size."""
     rows = []
-    x = orders[orders["paid"] <= 60]
+    x = orders[orders["paid"] <= RULES.max_paid]
     groups = dict(list(x.groupby("merchant_id")))
     for merchant, start in starts.dropna().items():
         g, amount = groups[merchant], evidence.loc[merchant, "amount"]
@@ -64,8 +66,7 @@ def size_check(
         rows.append([merchant, amount, start, ratio])
     names = ["merchant_id", "amount", "start", "likelihood_ratio"]
     result = pd.DataFrame(rows, columns=names).set_index("merchant_id")
-    # 10.83 is the 0.1% critical value of a chi-squared with one degree.
-    result["weak"] = result["likelihood_ratio"] < 10.83
+    result["weak"] = result["likelihood_ratio"] < RULES.weak_below
     return result
 
 
@@ -98,8 +99,12 @@ def response(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
             week = (start - DAY1).days // 7
             x = weekly.loc[merchant]
             gap = 100 * (x["any_card"] / x["orders"] - pool_share)
-            before = [w for w in x.index if week - 8 <= w < week]
-            after = [w for w in x.index if week < w <= week + 7]
+            before = [
+                w for w in x.index if week - WINDOW.weeks_before <= w < week
+            ]
+            after = [
+                w for w in x.index if week < w <= week + WINDOW.weeks_after
+            ]
             early = [w for w in before if w < week - 4]
             late = [w for w in before if w >= week - 4]
             value = {}

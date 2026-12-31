@@ -6,9 +6,8 @@ Adapted from zcyMary/card-fees, code/2_visible.py.
 import pandas as pd
 
 from . import discount_audit, surcharge_audit
+from .config import DAY1, SETTINGS
 from .paths import BUILD, TABLES
-
-DAY1 = pd.Timestamp("2025-04-01")
 
 
 def find_start(
@@ -117,12 +116,13 @@ def main() -> pd.DataFrame:
     rate = rate.groupby(charged["merchant_id"]).median().round(1)
     debit = charged.loc[charged["funding"].isin(["debit", "prepaid"])]
     on_debit = rate.index.isin(debit["merchant_id"])
-    above = rate > 3
+    limit = SETTINGS.surcharge.rate_limit
+    above = rate > limit
     rules = pd.Series(
         {
             "Surcharging merchants": len(rate),
             "Charge debit or prepaid cards": on_debit.sum(),
-            "Median rate above 3%": above.sum(),
+            f"Median rate above {limit:g}%": above.sum(),
             "Both": (on_debit & above).sum(),
             "Either": (on_debit | above).sum(),
         },

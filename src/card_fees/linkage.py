@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+from .config import DAY1
 from .data import load_lines, load_merchants, load_payments
 from .paths import BUILD, TABLES
 
@@ -67,7 +68,7 @@ def aggregate(pay: pd.DataFrame) -> pd.DataFrame:
     )
     orders.loc[orders.pop("methods") > 1, "tender"] = "SPLIT"
     orders["paid"] = (orders.card + orders.cash).round(2)
-    orders["week"] = (orders.date - pd.Timestamp("2025-04-01")).dt.days // 7
+    orders["week"] = (orders.date - DAY1).dt.days // 7
     return orders
 
 
