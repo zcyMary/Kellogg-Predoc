@@ -20,7 +20,9 @@ By September 30, 11.9\% of merchants appeared to charge higher item prices for c
 
 I kept 141,622 paid orders without receipts for payment analysis and excluded 41,174 receipts without payments. I standardized merchant IDs and kept the more specific industry code in 15 directory conflicts. The 20 merchants without a code remain in the denominator. A merchant counts once regardless of sales volume.
 
-\textbf{Identifying receipt adjustments.} I matched receipts with positive merchandise subtotals to single-tender payments. I looked for cash discounts on cash orders and nonzero surcharge amounts on credit, debit and prepaid orders. The 16 labels grouped under six surcharge patterns never appeared as nonzero fees on cash orders. Generic service fees appeared on both tenders. Excluding convenience fees lowered the estimate from 63 to 55 merchants. I retained them because none of the eight merchants charged them on eligible cash orders after they appeared on cards.
+\textbf{Identifying receipt adjustments.} I matched receipts with positive merchandise subtotals to single-tender payments. I checked all three card types for nonzero surcharges. The 16 labels grouped under six surcharge patterns never appeared as nonzero fees on cash orders. Generic service fees appeared on both tenders. Excluding convenience fees lowered the estimate from 63 to 55 merchants. I retained them because none of the eight merchants charged them on eligible cash orders after they appeared on cards.
+
+\textbf{Identifying cash discounts.} I started with all 2,565 normalized receipt labels. Nine had negative amounts. I required a reduction on at least one pure cash order, no positive amounts and no nonzero charges or discounts on pure card orders. Loyalty Reward failed because it appeared on 21,200 pure card orders. Removing trailing percentages from the eight remaining labels yielded Cash Discount, Cash Savings and Pay Cash \& Save. Including split payments changed one start date and left the count at 62 (Table 5).
 
 \textbf{Which cards incurred a fee?} Of the 63 merchants, 33 charged only credit cards and 30 charged all three types. None charged exactly two. All 63 had eligible orders of every type from their estimated start onward. Across these merchants, 72.1\% of eligible card orders carried a fee from the first observed surcharge onward. The remaining orders were debit or prepaid purchases at credit-only merchants. Missing receipts can still delay detection.
 
@@ -108,4 +110,15 @@ Card minimum & 23 & 3,244 & 22,733 & 12.6\% & 10\\\bottomrule
 \textbf{Price and minimum tests.} I repeated the same-item price comparison within each week, adjusting for hour and weekday and requiring 30 item lines per tender. The card premium had to reach four standard errors. For minimums, I retained the five candidate amounts, ten orders per side and a five-standard-error cutoff. Weeks without an estimable test are unknown.
 
 \textbf{An example of instability.} At M1078 the price statistics were 4.19, 1.74 and 4.30 in weeks 18 through 20. The indicator therefore changed from one to zero and back. The records cannot distinguish a temporary policy change from an imprecise weekly estimate. The 66 downward switches are test outcomes, not a count of confirmed exits.
+\medskip
+\topic{Table 5. Are the discounts specific to cash?}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Receipt pattern & Cash & Credit & Debit & Prepaid & Split\\\midrule
+Cash Discount & 7,315 & 0 & 0 & 0 & 393\\
+Cash Savings & 7,825 & 0 & 0 & 0 & 470\\
+Pay Cash \& Save & 3,414 & 0 & 0 & 0 & 173\\
+Loyalty Reward & 5,578 & 11,791 & 8,329 & 1,080 & 259\\\bottomrule
+\end{tabular*}
+
+Counts are distinct matched orders with a nonzero line for each pattern. At the 62 stores, none of 40,008 eligible pure card orders from the first discount onward showed these discounts. Requiring a negative discount total retained all 18,554 cash orders. Allowing split payments added 1,036 orders and no merchants.
 \end{document}

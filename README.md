@@ -33,7 +33,7 @@ python run_all.py
 
 ## 2. Read the results
 
-The 47 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
+The 52 files below are grouped by purpose. Paths are relative to `results/`. The 15 frequency tables are listed together under one directory.
 
 | Path | What it contains |
 | --- | --- |
@@ -56,6 +56,11 @@ The 47 files below are grouped by purpose. Paths are relative to `results/`. The
 | `build/weekly_summary.csv` | Weekly counts and changes in detection status, including the one-day final week |
 | `tables/full_weeks.csv` | Coverage and transitions across 26 complete weeks. The suffix _5 requires five eligible orders |
 | `build/surcharge_evidence.csv` | First observed surcharge and how often it appeared on eligible card orders across all funding types from that date |
+| `build/discount_candidates.csv` | All normalized descriptions, amount signs, payment counts, decision reasons and inferred discount groups |
+| `build/discount_patterns.csv` | Distinct nonzero orders and merchants for each cash-discount pattern |
+| `build/discount_review.csv` | Unmatched labels with negative lines or cash orders but no pure card orders |
+| `build/discount_card_check.csv` | Same-store card orders from the first observed cash discount onward |
+| `build/discount_sensitivity.csv` | Changes in orders, merchants and dates under negative-only and split-payment alternatives |
 | `build/discount_evidence.csv` | First observed cash discount and how often it appeared on eligible cash orders from that date |
 | `build/flat_evidence.csv` | General fees checked separately to avoid counting them as card surcharges |
 | `build/dual_evidence.csv` | Estimated card price premium, test statistics and candidate start date for each merchant assessed |
@@ -87,6 +92,10 @@ The identification rules follow [card-fees](https://github.com/zcyMary/card-fees
 ### Checking the surcharge dictionary
 
 The analysis runs all six checks in `surcharge_audit.py` through `visible.py`. It inventories normalized labels, screens broadly for potential fees, compares payment types, groups variants under six analyst-selected patterns, searches outside the dictionary and reruns the count without convenience fees. The raw distinct count prints in the analysis log. The inventory counts all receipt lines. Payment columns count distinct matched orders with a nonzero line, including split payments separately. The sensitivity check uses the main eligible card orders and all payment merchants as its denominator. A label absent from cash orders may still be a tip or a rarely purchased item. The review list is evidence to inspect, not an automatic classification.
+
+### Checking the cash-discount dictionary
+
+The analysis starts with every normalized receipt description. It keeps labels with negative amounts, no positive amounts, at least one nonzero pure cash order and no nonzero pure card order. Zero amounts and split payments do not establish payment specificity. Only after selection does it remove trailing percentages to group variants. The main analysis looks up the exact selected labels. No discount phrase is supplied in advance. A label shared by unrelated merchants could fail this conservative screen. The review file lists rejected reductions and other cash-only labels. The sensitivity table checks negative totals and split payments separately.
 
 ### Checking debit and prepaid cards
 

@@ -59,6 +59,7 @@ def compare(labels, lines, text, orders):
         labels.pattern.count(),
         outside.sum(),
     )
+    return counts, rows
 
 
 def sensitivity(lines, pattern, card, cash, merchant_count):
