@@ -5,9 +5,14 @@ import pandas as pd
 from .paths import BUILD
 
 
-def classify(text):
+def classify(text: pd.Series) -> pd.DataFrame:
     """Steps 1–2. Inventory the vocabulary and flag broad candidates for review."""
-    labels = text.value_counts().rename("lines").rename_axis("description").to_frame()
+    labels = (
+        text.value_counts()
+        .rename("lines")
+        .rename_axis("description")
+        .to_frame()
+    )
     descriptions = labels.index.to_series()
     terms = r"\b(?:fee|charge|surcharge|adjustment|processing|credit|service|card|debit|payment|levy|gratuity|tip|tax|discount|save|savings)\b|%"
     labels["candidate"] = descriptions.str.contains(terms)
@@ -19,7 +24,7 @@ def classify(text):
     return labels
 
 
-def payment_counts(rows, key):
+def payment_counts(rows: pd.DataFrame, key: str) -> pd.DataFrame:
     """Count each nonzero label or group once per order, including split tenders."""
     unique = rows.drop_duplicates([key, "order_id"])
     counts = pd.crosstab(unique[key], unique["payment"])
@@ -30,7 +35,12 @@ def payment_counts(rows, key):
     return counts
 
 
-def compare(labels, lines, text, orders):
+def compare(
+    labels: pd.DataFrame,
+    lines: pd.DataFrame,
+    text: pd.Series,
+    orders: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Steps 3–5. Compare tenders, consolidate variants and search for omissions."""
     rows = lines.loc[lines.amount.ne(0), ["order_id"]].copy()
     rows["description"] = text.loc[rows.index]
@@ -38,8 +48,12 @@ def compare(labels, lines, text, orders):
     payments["payment"] = payments.funding.where(
         payments.tender.eq("CARD"), payments.tender
     )
-    rows = rows.merge(payments[["order_id", "merchant_id", "payment"]], on="order_id")
-    counts = payment_counts(rows, "description").reindex(labels.index, fill_value=0)
+    rows = rows.merge(
+        payments[["order_id", "merchant_id", "payment"]], on="order_id"
+    )
+    counts = payment_counts(rows, "description").reindex(
+        labels.index, fill_value=0
+    )
     inventory = labels.join(counts)
     inventory.to_csv(BUILD / "description_audit.csv")
     inventory[inventory.candidate].to_csv(BUILD / "fee_candidates.csv")
@@ -62,21 +76,34 @@ def compare(labels, lines, text, orders):
     return counts, rows
 
 
-def sensitivity(lines, pattern, card, cash, merchant_count):
+def sensitivity(
+    lines: pd.DataFrame,
+    pattern: pd.Series,
+    card: pd.DataFrame,
+    cash: pd.DataFrame,
+    merchant_count: int,
+) -> pd.DataFrame:
     """Step 6. Reapply the nonzero order rule with and without convenience fees."""
     rows = []
     for rule, keep in [
         ("All patterns", pattern.notna()),
-        ("Without convenience fee", pattern.notna() & pattern.ne("convenience fee")),
+        (
+            "Without convenience fee",
+            pattern.notna() & pattern.ne("convenience fee"),
+        ),
     ]:
         fees = lines[keep].groupby("order_id").amount.sum()
         hit = card.order_id.map(fees).fillna(0).ne(0)
         n = card.loc[hit, "merchant_id"].nunique()
         rows.append([rule, n, merchant_count, 100 * n / merchant_count])
-    result = pd.DataFrame(rows, columns=["rule", "merchants", "denominator", "percent"])
+    result = pd.DataFrame(
+        rows, columns=["rule", "merchants", "denominator", "percent"]
+    )
     result.to_csv(BUILD / "surcharge_sensitivity.csv", index=False)
 
-    convenience = lines[pattern.eq("convenience fee")].groupby("order_id").amount.sum()
+    convenience = (
+        lines[pattern.eq("convenience fee")].groupby("order_id").amount.sum()
+    )
     first = (
         card[card.order_id.map(convenience).fillna(0).ne(0)]
         .groupby("merchant_id")
@@ -95,11 +122,13 @@ def sensitivity(lines, pattern, card, cash, merchant_count):
     return result
 
 
-def funding_check(card, day1):
+def funding_check(card: pd.DataFrame, day1: pd.Timestamp) -> pd.DataFrame:
     """Estimate starts by funding type and retain the earliest for each merchant."""
     kinds = ["credit", "debit", "prepaid"]
     if not card.funding.isin(kinds).all():
-        raise ValueError("Review unclassified card funding before comparing starts.")
+        raise ValueError(
+            "Review unclassified card funding before comparing starts."
+        )
     detail = pd.DataFrame(index=card.groupby("merchant_id").size().index)
     for kind in kinds:
         x = card.loc[card.funding == kind, ["merchant_id", "date", "surcharge"]]
@@ -110,7 +139,9 @@ def funding_check(card, day1):
             x.groupby("merchant_id").size().reindex(detail.index, fill_value=0)
         )
         detail[kind + "_hits"] = (
-            hit.groupby("merchant_id").size().reindex(detail.index, fill_value=0)
+            hit.groupby("merchant_id")
+            .size()
+            .reindex(detail.index, fill_value=0)
         )
         detail[kind + "_first_hit"] = observed
         detail[kind + "_start"] = observed.mask(
@@ -122,7 +153,9 @@ def funding_check(card, day1):
     detail["additional"] = detail.credit_start.isna() & detail.any_start.notna()
     detail["earlier"] = detail.any_start.lt(detail.credit_start)
     after = card[card.date.ge(card.merchant_id.map(detail.any_start))]
-    counts = after.groupby(["merchant_id", "funding"]).size().unstack(fill_value=0)
+    counts = (
+        after.groupby(["merchant_id", "funding"]).size().unstack(fill_value=0)
+    )
     for kind in kinds:
         detail[kind + "_eligible_after"] = counts.reindex(
             index=detail.index, columns=kinds, fill_value=0
@@ -134,7 +167,9 @@ def funding_check(card, day1):
         lambda row: " + ".join(row.index[row]) or "none", axis=1
     )
     summary = (
-        flags.value_counts().reindex(combinations, fill_value=0).rename("merchants")
+        flags.value_counts()
+        .reindex(combinations, fill_value=0)
+        .rename("merchants")
     )
     summary.to_csv(BUILD / "surcharge_combinations.csv")
     print(summary.to_string())

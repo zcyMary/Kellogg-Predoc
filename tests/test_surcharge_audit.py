@@ -12,11 +12,15 @@ from card_fees import surcharge_audit as audit  # noqa: E402
 
 class SurchargeTests(unittest.TestCase):
     def test_find_omissions_and_count_orders_once(self):
-        text = pd.Series(["cc fee 3%", "cc fee 4%", "coffee", "tip", "service fee 3%"])
+        text = pd.Series(
+            ["cc fee 3%", "cc fee 4%", "coffee", "tip", "service fee 3%"]
+        )
         labels = audit.classify(text)
         self.assertFalse(labels.loc["coffee", "candidate"])
         self.assertTrue(pd.isna(labels.loc["service fee 3%", "pattern"]))
-        lines = pd.DataFrame({"order_id": [1, 1, 1, 1, 2], "amount": [1, 2, 3, 4, 5]})
+        lines = pd.DataFrame(
+            {"order_id": [1, 1, 1, 1, 2], "amount": [1, 2, 3, 4, 5]}
+        )
         orders = pd.DataFrame(
             {
                 "order_id": [1, 2],
@@ -42,7 +46,9 @@ class SurchargeTests(unittest.TestCase):
             {
                 "order_id": [1, 2, 3],
                 "merchant_id": ["A", "B", "A"],
-                "date": pd.to_datetime(["2025-04-02", "2025-04-02", "2025-04-03"]),
+                "date": pd.to_datetime(
+                    ["2025-04-02", "2025-04-02", "2025-04-03"]
+                ),
             }
         )
         with (
@@ -108,5 +114,7 @@ class SurchargeTests(unittest.TestCase):
             patch.object(visible, "BUILD", Path(folder)),
         ):
             funding = audit.funding_check(orders, day1)
-            starts = visible.find_start(orders, "surcharge", funding.any_start.dropna())
+            starts = visible.find_start(
+                orders, "surcharge", funding.any_start.dropna()
+            )
             self.assertEqual(starts.loc["A"], day1 + pd.Timedelta(days=2))

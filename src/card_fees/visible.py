@@ -21,7 +21,9 @@ def find_start(
         first_order = eligible.groupby("merchant_id")["date"].min()
         dates = start.mask(start.eq(first_order.reindex(start.index)), DAY1)
     elif not dates.index.equals(start.index):
-        raise ValueError("Funding dates disagree with observed surcharge merchants.")
+        raise ValueError(
+            "Funding dates disagree with observed surcharge merchants."
+        )
     after = eligible[eligible["date"] >= eligible["merchant_id"].map(start)]
     print(
         fee,
@@ -109,8 +111,6 @@ def main() -> pd.DataFrame:
         ]
     )
     starts.to_csv(BUILD / "starts_visible.csv")
-    late = discount[(discount >= "2025-08-06") & (discount <= "2025-09-01")]
-    print("cash discounts started Aug 6 to Sep 1:", len(late))
 
     charged = card[card["surcharge"] > 0]
     rate = charged["surcharge"] / charged["item"] * 100
@@ -135,4 +135,6 @@ def main() -> pd.DataFrame:
 
     items = lines[(lines["type"] == "item") & (lines["amount"] > 0)]
     items.to_parquet(BUILD / "items.parquet")
-    return orders[["merchant_id", "week", "tender", "funding", "surcharge", "discount"]]
+    return orders[
+        ["merchant_id", "week", "tender", "funding", "surcharge", "discount"]
+    ]

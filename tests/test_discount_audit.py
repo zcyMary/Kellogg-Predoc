@@ -11,11 +11,21 @@ from card_fees import discount_audit  # noqa: E402
 class DiscountTests(unittest.TestCase):
     def test_unseen_labels_can_qualify_and_familiar_labels_can_fail(self):
         text = pd.Series(
-            ["blue 2%", "blue 3.5%", "cash savings", "wine", "split", "mixed", "mixed"]
+            [
+                "blue 2%",
+                "blue 3.5%",
+                "cash savings",
+                "wine",
+                "split",
+                "mixed",
+                "mixed",
+            ]
         )
         amounts = pd.Series([-1, -2, -1, 4, -2, -1, 2])
         counts = pd.DataFrame(
-            index=text.unique(), columns=["CASH", "credit", "debit", "prepaid"], data=0
+            index=text.unique(),
+            columns=["CASH", "credit", "debit", "prepaid"],
+            data=0,
         )
         counts["CASH"] = 1
         counts.loc["cash savings", "debit"] = 1
@@ -28,7 +38,10 @@ class DiscountTests(unittest.TestCase):
 
     def test_no_reductions(self):
         counts = pd.DataFrame(
-            {"CASH": [1], "credit": [0], "debit": [0], "prepaid": [0]}, index=["menu"]
+            {"CASH": [1], "credit": [0], "debit": [0], "prepaid": [0]},
+            index=["menu"],
         )
-        result = discount_audit.discover(pd.Series(["menu"]), pd.Series([2]), counts)
+        result = discount_audit.discover(
+            pd.Series(["menu"]), pd.Series([2]), counts
+        )
         self.assertTrue(result.discount_pattern.isna().all())

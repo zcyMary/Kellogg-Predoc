@@ -9,7 +9,7 @@ KEY = ["merchant_id", "week"]
 FIRST = pd.Timestamp("2025-04-01")
 
 
-def receipt_checks(panel, orders):
+def receipt_checks(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
     """Use all eligible card orders for surcharges and cash orders for discounts."""
     card = orders[orders.tender.eq("CARD")]
     counts = card.groupby(KEY + ["funding"]).size().unstack(fill_value=0)
@@ -32,13 +32,14 @@ def receipt_checks(panel, orders):
             panel[name if n == 1 else name + "_5"] = flag
 
 
-def minimum_check(panel, orders):
+def minimum_check(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
+    """Repeat the card-minimum test within each week."""
     x = orders[orders.paid > 0].copy()
     x["pure"] = x.tender.eq("CARD")
     tests = []
     for amount in [5, 10, 15, 20, 25]:
 
-        def side(lo, hi):
+        def side(lo: float, hi: float) -> pd.DataFrame:
             return (
                 x[(x.paid >= lo) & (x.paid < hi)]
                 .groupby(KEY)
@@ -57,7 +58,10 @@ def minimum_check(panel, orders):
     panel["minimum"] = z.ge(5).astype("Int8").where(z.notna())
 
 
-def dual_check(panel, orders, items):
+def dual_check(
+    panel: pd.DataFrame, orders: pd.DataFrame, items: pd.DataFrame
+) -> None:
+    """Repeat the same-item price comparison within each week."""
     x = items.merge(
         orders[KEY + ["date", "order_id", "hour", "tender"]], on="order_id"
     )
@@ -89,7 +93,8 @@ def dual_check(panel, orders, items):
     panel["dual"] = t.ge(4).astype("Int8").where(t.notna())
 
 
-def report(panel, starts):
+def report(panel: pd.DataFrame, starts: pd.DataFrame) -> None:
+    """Count weekly results and changes from detected to not detected."""
     data = panel.reset_index()
     data["start"] = FIRST + pd.to_timedelta(data.week * 7, unit="D")
     data["end"] = (data.start + pd.Timedelta(days=6)).clip(
@@ -142,7 +147,7 @@ def report(panel, starts):
     print(total.to_string())
 
 
-def main(receipts):
+def main(receipts: pd.DataFrame) -> None:
     """Combine within-week tests with the primary dates for comparison only."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
     items = pd.read_parquet(BUILD / "items.parquet")

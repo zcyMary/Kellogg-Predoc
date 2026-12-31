@@ -1,11 +1,15 @@
 """Check cash-discount labels against amounts, tenders and alternative rules."""
 
+from collections.abc import Callable
+
 import pandas as pd
 
 from .paths import BUILD
 
 
-def discover(text, amount, counts):
+def discover(
+    text: pd.Series, amount: pd.Series, counts: pd.DataFrame
+) -> pd.DataFrame:
     """Select exact labels by sign and tender, then group trailing rate variants."""
     signs = pd.DataFrame(
         {"negative_lines": amount.lt(0), "positive_lines": amount.gt(0)}
@@ -17,7 +21,9 @@ def discover(text, amount, counts):
     audit["decision"] = "selected"
     audit.loc[audit.card_orders.gt(0), "decision"] = "also on pure card"
     audit.loc[audit.CASH.eq(0), "decision"] = "no pure cash evidence"
-    audit.loc[audit.positive_lines.gt(0), "decision"] = "positive amount present"
+    audit.loc[audit.positive_lines.gt(0), "decision"] = (
+        "positive amount present"
+    )
     audit.loc[audit.negative_lines.eq(0), "decision"] = "no negative amount"
     selected = audit.decision.eq("selected")
     names = audit.index.to_series().where(selected)
@@ -27,15 +33,21 @@ def discover(text, amount, counts):
     return audit
 
 
-def compare(audit, rows, payment_counts):
+def compare(
+    audit: pd.DataFrame, rows: pd.DataFrame, payment_counts: Callable
+) -> None:
     """Save every decision, including rejected reductions and cash-only items."""
     audit.to_csv(BUILD / "discount_candidates.csv")
     patterns = audit.discount_pattern.dropna()
     matches = rows[rows.description.isin(patterns.index)].copy()
     matches["discount_pattern"] = matches.description.map(patterns)
-    payment_counts(matches, "discount_pattern").to_csv(BUILD / "discount_patterns.csv")
+    payment_counts(matches, "discount_pattern").to_csv(
+        BUILD / "discount_patterns.csv"
+    )
     cash_only = audit.CASH.gt(0) & audit.card_orders.eq(0)
-    review = audit.discount_pattern.isna() & (cash_only | audit.negative_lines.gt(0))
+    review = audit.discount_pattern.isna() & (
+        cash_only | audit.negative_lines.gt(0)
+    )
     audit[review].to_csv(BUILD / "discount_review.csv")
     print(
         "All labels, negative labels, selected labels, patterns:",
@@ -47,7 +59,7 @@ def compare(audit, rows, payment_counts):
     print(patterns.to_string())
 
 
-def check_orders(orders, day1):
+def check_orders(orders: pd.DataFrame, day1: pd.Timestamp) -> pd.Series:
     """Check same-store card receipts and compare alternatives with cash-only starts."""
     eligible = orders[orders["item"].gt(0)]
     cash = eligible[eligible.tender.eq("CASH")]
@@ -70,7 +82,9 @@ def check_orders(orders, day1):
     ]:
         earliest = sample.groupby("merchant_id").date.min()
         observed = sample[hit].groupby("merchant_id").date.min()
-        dates = observed.mask(observed.eq(earliest.reindex(observed.index)), day1)
+        dates = observed.mask(
+            observed.eq(earliest.reindex(observed.index)), day1
+        )
         if not results:
             baseline = dates
         common = baseline.index.intersection(dates.index)
