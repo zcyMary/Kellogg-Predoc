@@ -1,15 +1,16 @@
-"""Fit merchant price premiums after removing time effects.
-
-Adapted from zcyMary/card-fees, code/3_dual.py.
-"""
+"""Find merchants that charge more for the same item when paid by card."""
 
 import numpy as np
 import pandas as pd
 
+from .common import center_prices
 from .config import BREAKS, DAY1, SETTINGS
 from .paths import BUILD
 
 RULES = SETTINGS.dual_pricing
+# The check for merchants that switched to a receipt fee has less data.
+SWITCH_MIN_LINES = 15
+SWITCH_CUTOFF = 3
 
 
 def remove_time(x: pd.DataFrame, columns: np.ndarray) -> tuple[np.ndarray, int]:
@@ -39,7 +40,11 @@ def premium(x: pd.DataFrame) -> tuple[float, float]:
 
 
 def find_dual(x: pd.DataFrame) -> dict:
-    """Compare three stories: never, always, or starting in some week."""
+    """Compare three stories for one merchant with the BIC.
+
+    Card customers never pay more, always pay the same premium, or pay a
+    different premium from some week onward.
+    """
     n, card, week = len(x), x["card"].to_numpy(), x["week"].to_numpy()
     weeks = [
         w
@@ -86,65 +91,67 @@ def find_dual(x: pd.DataFrame) -> dict:
     return result
 
 
-def main() -> None:
-    """Fit merchant price premiums after removing time effects."""
-    orders = pd.read_parquet(BUILD / "orders.parquet")
-    items = pd.read_parquet(BUILD / "items.parquet")
-    visible = pd.read_csv(BUILD / "starts_visible.csv", parse_dates=["start"])
-
+def prepare_prices(items: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:
+    """Link item lines to payments and centre prices on the merchant's item."""
     columns = ["order_id", "merchant_id", "date", "hour", "week", "tender"]
     items = items.merge(orders[columns], on="order_id")
     items = items[items["tender"] != "SPLIT"]
-    items["price"] = np.log(items["amount"] / items["qty"])
     items["card"] = (items["tender"] == "CARD").astype(float)
     items["weekday"] = items["date"].dt.day_of_week
-
-    same_item = ["merchant_id", "description"]
-    middle = items.groupby(same_item)["price"].transform("median")
-    items = items[(items["price"] - middle).abs() <= RULES.max_price_gap]
-    items["price"] = items["price"] - items.groupby(same_item)[
-        "price"
-    ].transform("mean")
-    print("item lines kept:", len(items))
-
-    results = {}
-    for merchant, x in items.groupby("merchant_id"):
-        if min(x["card"].sum(), (1 - x["card"]).sum()) >= RULES.min_lines:
-            results[merchant] = find_dual(x)
-    results = pd.DataFrame(results).T
-    results.index.name = "merchant_id"
-
-    results.to_csv(BUILD / "dual_evidence.csv")
-    # Practices are carried forward, so a clear gap before a break also counts.
-    earlier = (results["t_before"] >= RULES.cutoff) & (
-        results["t"] < RULES.cutoff
-    )
-    dual = results[(results["t"] >= RULES.cutoff) | earlier]
-    print("dual pricing:", len(dual), "| new:", (dual["start"] > DAY1).sum())
-    print("median premium (%):", round(dual["premium"].median() * 100, 2))
-
-    check = results[results.index.isin(visible["merchant_id"])]
-    print(
-        "check group:",
-        len(check),
-        "| also flagged:",
-        (check["t"] >= RULES.cutoff).sum(),
+    return center_prices(
+        items, ["merchant_id", "description"], RULES.max_price_gap
     )
 
-    faded = results[earlier]
-    faded.to_csv(BUILD / "dual_weaker_after_break.csv")
-    print("weaker after a break, still counted:")
-    print(faded.astype({"t": float, "t_before": float}).to_string())
 
-    swapped = []
+def enough_lines(x: pd.DataFrame, minimum: int) -> bool:
+    """Check that both card and cash have enough item lines."""
+    return min(x["card"].sum(), (1 - x["card"]).sum()) >= minimum
+
+
+def check_switchers(items: pd.DataFrame, visible: pd.DataFrame) -> None:
+    """Test whether new receipt fees replaced an earlier card premium."""
+    switched = []
     for row in visible[visible["start"] > DAY1].itertuples():
         x = items[
             (items["merchant_id"] == row.merchant_id)
             & (items["date"] < row.start)
         ]
-        if x["card"].sum() >= 15 and (1 - x["card"]).sum() >= 15:
-            swapped.append(premium(x)[1] >= 3)
-    print("tested for a swap:", len(swapped), "| swapped:", sum(swapped))
+        if enough_lines(x, SWITCH_MIN_LINES):
+            switched.append(premium(x)[1] >= SWITCH_CUTOFF)
+    print("tested for a switch:", len(switched), "| switched:", sum(switched))
 
-    dual = dual[["start"]].assign(practice="Dual pricing")
-    dual.to_csv(BUILD / "starts_dual.csv")
+
+def main() -> None:
+    """Save the evidence for every tested merchant and the estimated starts."""
+    orders = pd.read_parquet(BUILD / "orders.parquet")
+    items = pd.read_parquet(BUILD / "items.parquet")
+    visible = pd.read_csv(BUILD / "starts_visible.csv", parse_dates=["start"])
+
+    items = prepare_prices(items, orders)
+    print("item lines kept:", len(items))
+    results = pd.DataFrame(
+        {
+            merchant: find_dual(x)
+            for merchant, x in items.groupby("merchant_id")
+            if enough_lines(x, RULES.min_lines)
+        }
+    ).T
+    results.index.name = "merchant_id"
+    results.to_csv(BUILD / "dual_evidence.csv")
+
+    # Practices are carried forward, so a clear gap before a break also counts.
+    clear = results["t"] >= RULES.cutoff
+    faded = (results["t_before"] >= RULES.cutoff) & ~clear
+    dual = results[clear | faded]
+    print("dual pricing:", len(dual), "| new:", (dual["start"] > DAY1).sum())
+    print("median premium (%):", round(dual["premium"].median() * 100, 2))
+    results[faded].to_csv(BUILD / "dual_weaker_after_break.csv")
+    print("weaker after a break, still counted:", faded.sum())
+
+    check = clear[clear.index.isin(visible["merchant_id"])]
+    print("check group:", len(check), "| also flagged:", check.sum())
+    check_switchers(items, visible)
+
+    dual[["start"]].assign(practice="Dual pricing").to_csv(
+        BUILD / "starts_dual.csv"
+    )

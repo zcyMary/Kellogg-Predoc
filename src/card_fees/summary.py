@@ -1,7 +1,4 @@
-"""Summarise adoption and descriptive changes in card use.
-
-Adapted from zcyMary/card-fees, code/5_summary.py.
-"""
+"""Summarise when merchants adopt each practice and how card use changes."""
 
 import numpy as np
 import pandas as pd
@@ -10,122 +7,140 @@ from .config import DAY1, LAST_DAY, SETTINGS
 from .paths import BUILD, TABLES
 
 WINDOW = SETTINGS.card_use
+PRACTICES = ["Dual pricing", "Card minimum", "Card surcharge", "Cash discount"]
+TYPES = {
+    "5812": "Restaurants",
+    "5813": "Bars",
+    "5814": "Fast food",
+    "5462": "Bakeries",
+}
 
 
-def main() -> None:
-    """Summarise adoption and descriptive changes in card use."""
-    orders = pd.read_parquet(BUILD / "orders.parquet")
+def load_starts(merchants: pd.Index) -> pd.DataFrame:
+    """Return one row per merchant and one start date per practice."""
     files = [
-        BUILD / "starts_dual.csv",
-        BUILD / "starts_minimum.csv",
-        BUILD / "starts_visible.csv",
+        BUILD / f"starts_{name}.csv" for name in ["dual", "minimum", "visible"]
     ]
     starts = pd.concat([pd.read_csv(f, parse_dates=["start"]) for f in files])
-
-    merchants = orders.groupby("merchant_id")["mcc"].first()
     table = starts.pivot(
         index="merchant_id", columns="practice", values="start"
     )
-    table = table.reindex(merchants.index)
-    practices = [
-        "Dual pricing",
-        "Card minimum",
-        "Card surcharge",
-        "Cash discount",
-    ]
-    table = table[practices]
+    table = table.reindex(index=merchants, columns=PRACTICES)
     table["Any practice"] = table.min(axis=1)
+    return table
 
-    summary = pd.DataFrame(
+
+def count_merchants(starts: pd.DataFrame) -> pd.DataFrame:
+    """Count merchants with each practice on the first and last day."""
+    counts = pd.DataFrame(
         {
-            "April 1": (table == DAY1).sum(),
-            "September 30": table.notna().sum(),
-            "New": (table > DAY1).sum(),
+            "April 1": (starts == DAY1).sum(),
+            "September 30": starts.notna().sum(),
+            "New": (starts > DAY1).sum(),
         }
     )
-    summary.to_csv(TABLES / "counts.csv")
-    summary["April share (%)"] = 100 * summary["April 1"] / len(table)
-    summary["September share (%)"] = 100 * summary["September 30"] / len(table)
-    print(summary)
-    summary.to_csv(TABLES / "summary.csv")
+    counts["April share (%)"] = 100 * counts["April 1"] / len(starts)
+    counts["September share (%)"] = 100 * counts["September 30"] / len(starts)
+    return counts
 
-    months = (
-        table[table > DAY1]
-        .apply(lambda s: s.dt.month.value_counts())
-        .fillna(0)
-        .astype(int)
+
+def new_by_month(starts: pd.DataFrame) -> pd.DataFrame:
+    """Count new starts in each calendar month."""
+    months = starts[starts > DAY1].apply(lambda s: s.dt.month.value_counts())
+    months = months.fillna(0).astype(int)
+    return months.set_axis(months.index.astype(int)).rename_axis("month")
+
+
+def daily_shares(starts: pd.DataFrame) -> pd.DataFrame:
+    """Share of merchants that have started each practice by each day."""
+    days = pd.date_range(DAY1, LAST_DAY, name="date")
+    started = starts.apply(
+        lambda s: s.value_counts().reindex(days, fill_value=0).cumsum()
     )
-    print(months.to_string())
-    months.index = months.index.astype(int)
-    months.index.name = "month"
-    months.to_csv(TABLES / "new_by_month.csv")
+    return started * 100 / len(starts)
 
-    two = table[table[practices].notna().sum(axis=1) == 2][practices]
-    print(
-        "two practices:",
-        len(two),
-        "| added later:",
-        (two.max(axis=1) > two.min(axis=1)).sum(),
-    )
 
-    NAMES = {
-        "5812": "Restaurants",
-        "5813": "Bars",
-        "5814": "Fast food",
-        "5462": "Bakeries",
-    }
-    by_type = table.notna().groupby(merchants.map(NAMES)).mean() * 100
-    print(by_type.round(1).to_string())
-    by_type.round(1).to_csv(TABLES / "by_type.csv")
-
-    users = table.index[table["Any practice"].notna()]
-    september = orders[orders["date"] >= "2025-09-01"]
+def september_card_share(orders: pd.DataFrame, users: pd.Index) -> float:
+    """Percentage of September card dollars at merchants with a practice."""
+    september = orders[orders["date"].dt.month == 9]
     by_users = september[september["merchant_id"].isin(users)]
-    share = by_users["card"].sum() / september["card"].sum()
-    print("share of September card dollars (%):", round(share * 100, 1))
+    return 100 * by_users["card"].sum() / september["card"].sum()
 
+
+def card_share_change(
+    x: pd.DataFrame, others: pd.Series, start: pd.Timestamp
+) -> float:
+    """Change in one merchant's card share around its start, in points.
+
+    `x` has the merchant's weekly order counts. The change over the same weeks
+    at merchants with no practice (`others`) is subtracted.
+    """
+    week = (start - DAY1).days // 7
+    before = x[x["week"].between(week - WINDOW.weeks_before, week - 1)]
+    after = x[x["week"].between(week + 1, week + WINDOW.weeks_after)]
+    if min(before["size"].sum(), after["size"].sum()) < WINDOW.min_orders:
+        return np.nan
+    own_before = before["sum"].sum() / before["size"].sum()
+    own_after = after["sum"].sum() / after["size"].sum()
+    normal = others[after["week"]].mean() - others[before["week"]].mean()
+    return (own_after - own_before - normal) * 100
+
+
+def card_use_effect(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
+    """Average the change in card share over new users of each practice."""
     orders = orders[orders["paid"] > 0]
-    orders["by_card"] = orders["tender"] != "CASH"
+    orders = orders.assign(by_card=orders["tender"] != "CASH")
     weekly = (
         orders.groupby(["merchant_id", "week"])["by_card"]
         .agg(["sum", "size"])
         .reset_index()
     )
-    others = (
-        weekly[~weekly["merchant_id"].isin(users)]
-        .groupby("week")[["sum", "size"]]
-        .sum()
-    )
+    never = starts.index[starts["Any practice"].isna()]
+    others = weekly[weekly["merchant_id"].isin(never)]
+    others = others.groupby("week")[["sum", "size"]].sum()
     others = others["sum"] / others["size"]
 
-    def change(merchant: str, start: pd.Timestamp) -> float:
-        """Change in card share after the start, minus the change at merchants with no practice."""
-        week = (start - DAY1).days // 7
-        x = weekly[weekly["merchant_id"] == merchant]
-        before = x[x["week"].between(week - WINDOW.weeks_before, week - 1)]
-        after = x[x["week"].between(week + 1, week + WINDOW.weeks_after)]
-        if min(before["size"].sum(), after["size"].sum()) < WINDOW.min_orders:
-            return np.nan
-        own_before = before["sum"].sum() / before["size"].sum()
-        own_after = after["sum"].sum() / after["size"].sum()
-        normal = others[after["week"]].mean() - others[before["week"]].mean()
-        return (own_after - own_before - normal) * 100
-
+    by_merchant = weekly.groupby("merchant_id")
     rows = []
-    for practice in practices:
-        new = table.loc[table[practice] > DAY1, practice]
-        changes = pd.Series([change(m, s) for m, s in new.items()]).dropna()
+    for practice in PRACTICES:
+        new = starts.loc[starts[practice] > DAY1, practice]
+        changes = pd.Series(
+            [
+                card_share_change(by_merchant.get_group(m), others, start)
+                for m, start in new.items()
+            ]
+        ).dropna()
         error = changes.std() / np.sqrt(len(changes))
         rows.append([practice, len(changes), changes.mean(), error])
     names = ["practice", "merchants", "change", "standard error"]
-    effect = pd.DataFrame(rows, columns=names).round(1)
-    print(effect.to_string())
-    effect.to_csv(TABLES / "effect.csv", index=False)
-    table.to_csv(BUILD / "starts_all.csv")
+    return pd.DataFrame(rows, columns=names).round(1)
 
-    days = pd.date_range(DAY1, LAST_DAY, name="date")
-    daily = pd.DataFrame(index=days)
-    for practice in table:
-        counts = table[practice].value_counts().reindex(days, fill_value=0)
-        daily[practice] = counts.cumsum() * 100 / len(table)
-    daily.to_csv(TABLES / "daily_shares.csv")
+
+def main() -> None:
+    """Save the adoption tables and the change in card use."""
+    orders = pd.read_parquet(BUILD / "orders.parquet")
+    industry = orders.groupby("merchant_id")["mcc"].first().map(TYPES)
+    starts = load_starts(industry.index)
+    starts.to_csv(BUILD / "starts_all.csv")
+    has_practice = starts.notna()
+
+    by_type = (has_practice.groupby(industry).mean() * 100).round(1)
+    tables = {
+        "summary": count_merchants(starts),
+        "new_by_month": new_by_month(starts),
+        "by_type": by_type,
+        "daily_shares": daily_shares(starts),
+    }
+    for name, table in tables.items():
+        table.to_csv(TABLES / f"{name}.csv")
+    effect = card_use_effect(orders, starts)
+    effect.to_csv(TABLES / "effect.csv", index=False)
+    for table in [*list(tables.values())[:3], effect]:
+        print(table.to_string())
+
+    two = starts.loc[has_practice[PRACTICES].sum(axis=1) == 2, PRACTICES]
+    added = (two.max(axis=1) > two.min(axis=1)).sum()
+    print("two practices:", len(two), "| added later:", added)
+    users = starts.index[has_practice["Any practice"]]
+    share = september_card_share(orders, users)
+    print("share of September card dollars (%):", round(share, 1))

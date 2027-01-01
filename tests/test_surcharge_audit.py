@@ -84,7 +84,7 @@ class SurchargeTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as folder,
             patch.object(audit, "BUILD", Path(folder)),
         ):
-            d = audit.funding_check(card, day1)
+            d = audit.funding_check(card)
             groups = pd.read_csv(Path(folder) / "surcharge_combinations.csv")
             self.assertEqual(len(groups), 8)
             self.assertEqual(groups.merchants.sum(), 3)
@@ -113,7 +113,7 @@ class SurchargeTests(unittest.TestCase):
             patch.object(audit, "BUILD", Path(folder)),
             patch.object(visible, "BUILD", Path(folder)),
         ):
-            funding = audit.funding_check(orders, day1)
+            funding = audit.funding_check(orders)
             starts = visible.find_start(
                 orders, "surcharge", funding.any_start.dropna()
             )

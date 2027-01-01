@@ -27,7 +27,7 @@ def standardise(directory: pd.DataFrame) -> pd.DataFrame:
 
 
 def resolve(directory: pd.DataFrame) -> pd.DataFrame:
-    """Follow card-fees: prefer the specific category over 5499 in pairs."""
+    """Keep one code per merchant, preferring a specific one over 5499."""
     repeated = directory.merchant_id.duplicated(keep=False)
     keep = ~(repeated & directory.mcc.eq("5499"))
     clean = directory.loc[keep, ["merchant_id", "mcc"]]
@@ -78,6 +78,11 @@ def receipt_totals(lines: pd.DataFrame) -> pd.Series:
     if lines[fields].isna().any().any() or lines.duplicated(fields).any():
         raise ValueError("Invalid receipt-line key")
     return lines.groupby("order_id").amount.sum().round(2).rename("receipt")
+
+
+def link_receipts(orders: pd.DataFrame, receipt: pd.Series) -> pd.DataFrame:
+    """Keep all paid orders regardless of receipt availability."""
+    return orders.join(receipt, on="order_id", validate="one_to_one")
 
 
 def link_directory(
@@ -135,15 +140,10 @@ def save(
 
 
 def prepare() -> None:
-    """Run the same transformations as the notebook."""
+    """Link the raw files and save the results, as the notebook does."""
     pay, lines, raw = load_payments(), load_lines(), load_merchants()
     pay["order_id"] = order_ids(pay)
     receipt = receipt_totals(lines)
     orders = link_receipts(aggregate(pay), receipt)
     orders = link_directory(orders, resolve(standardise(raw)))
     save(orders, lines, validate(pay, orders, receipt))
-
-
-def link_receipts(orders: pd.DataFrame, receipt: pd.Series) -> pd.DataFrame:
-    """Keep all paid orders regardless of receipt availability."""
-    return orders.join(receipt, on="order_id", validate="one_to_one")

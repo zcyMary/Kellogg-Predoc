@@ -1,11 +1,13 @@
 """Read raw files without changing the source identifiers."""
 
+from pathlib import Path
+
 import pandas as pd
 
 from .paths import DATA
 
 
-def raw_folder():
+def raw_folder() -> Path:
     """Read a complete set from one location, without mixing sources."""
     files = ("payments.csv.gz", "line_items.csv.gz", "merchants.csv")
     for folder in (DATA / "raw", DATA):

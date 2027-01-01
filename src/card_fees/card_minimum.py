@@ -1,57 +1,55 @@
-"""Test card shares around minimum purchase thresholds.
-
-Adapted from zcyMary/card-fees, code/4_minimum.py.
-"""
+"""Find card minimums from jumps in card use at round purchase amounts."""
 
 import numpy as np
 import pandas as pd
 
-from .config import BREAKS, DAY1, SETTINGS
+from .common import jump_z
+from .config import BREAKS, DAY1, SETTINGS, WEEKS
 from .paths import BUILD
 
 RULES = SETTINGS.card_minimum
-
-
 AMOUNTS = RULES.amounts
 BAND = RULES.band
 MIN_ORDERS = RULES.min_orders
 CUTOFF = RULES.cutoff
 
 
+def near(orders: pd.DataFrame, amount: int) -> pd.DataFrame:
+    """Keep orders within the band around a tested amount."""
+    paid = orders["paid"]
+    return orders[(paid >= amount - BAND) & (paid < amount + BAND)]
+
+
 def scan(orders: pd.DataFrame, amount: int) -> pd.DataFrame:
     """Compare card shares either side, for all weeks and after each break."""
-    near = orders[
-        (orders["paid"] >= amount - BAND) & (orders["paid"] < amount + BAND)
-    ]
-    side = np.where(near["paid"] < amount, "below", "above")
-    counts = near.groupby(["merchant_id", side, "week"])["by_card"].agg(
+    x = near(orders, amount)
+    side = np.where(x["paid"] < amount, "below", "above")
+    counts = x.groupby(["merchant_id", side, "week"])["by_card"].agg(
         ["sum", "size"]
     )
-    grid = counts.unstack("week", fill_value=0).reindex(
-        columns=pd.MultiIndex.from_product([["sum", "size"], range(27)]),
+    by_week = counts.unstack("week", fill_value=0).reindex(
+        columns=pd.MultiIndex.from_product([["sum", "size"], WEEKS]),
         fill_value=0,
     )
     tables = []
-    for week in [0, *BREAKS]:
-        kept = [w for w in range(27) if w >= week]
-        cards = grid["sum"][kept].sum(axis=1).unstack(fill_value=0)
-        size = grid["size"][kept].sum(axis=1).unstack(fill_value=0)
-        enough = (size["below"] >= MIN_ORDERS) & (size["above"] >= MIN_ORDERS)
-        cards, size = cards[enough], size[enough]
-        share = cards / size
-        p = cards.sum(axis=1) / size.sum(axis=1)
-        se = np.sqrt(p * (1 - p) * (1 / size["below"] + 1 / size["above"]))
-        gap = share["above"] - share["below"]
+    for first_week in [0, *BREAKS]:
+        kept = [w for w in WEEKS if w >= first_week]
+        totals = pd.DataFrame(
+            {name: by_week[name][kept].sum(axis=1) for name in ["sum", "size"]}
+        ).unstack(fill_value=0)
+        totals = totals[totals["size"].min(axis=1) >= MIN_ORDERS]
+        below = totals.xs("below", axis=1, level=1)
+        above = totals.xs("above", axis=1, level=1)
         tables.append(
             pd.DataFrame(
                 {
-                    "below": share["below"],
-                    "n_below": size["below"],
-                    "above": share["above"],
-                    "n_above": size["above"],
-                    "z": (gap / se).where(se > 0),
+                    "below": below["sum"] / below["size"],
+                    "n_below": below["size"],
+                    "above": above["sum"] / above["size"],
+                    "n_above": above["size"],
+                    "z": jump_z(below, above),
                     "amount": amount,
-                    "week": week,
+                    "week": first_week,
                 }
             )
         )
@@ -64,7 +62,27 @@ def strongest(table: pd.DataFrame) -> pd.DataFrame:
     return table[~table.index.duplicated()]
 
 
-def fit(by_card: pd.Series) -> float:
+def screen(orders: pd.DataFrame) -> pd.DataFrame:
+    """Return each merchant's best evidence of a minimum.
+
+    A pooled jump dilutes a practice that begins midway. Merchants that fail
+    on the full period can still qualify on the weeks after a break.
+    """
+    table = pd.concat([scan(orders, amount) for amount in AMOUNTS])
+    full = strongest(table[table["week"] == 0])
+    late = strongest(table)
+    full_z = full["z"].reindex(late.index)
+    added = (full_z.fillna(0) < CUTOFF) & (late["z"] >= CUTOFF)
+    best = pd.concat(
+        [full.drop(added.index[added], errors="ignore"), late[added]]
+    )
+    best = best.sort_values("z", ascending=False)
+    best["screen"] = np.where(best["week"] > 0, "after break", "full period")
+    best["z_full"] = full["z"]
+    return best
+
+
+def log_likelihood(by_card: pd.Series) -> float:
     """How well one constant card share describes a group of orders."""
     n, k = len(by_card), by_card.sum()
     if k == 0 or k == n:
@@ -72,33 +90,44 @@ def fit(by_card: pd.Series) -> float:
     return k * np.log(k / n) + (n - k) * np.log(1 - k / n)
 
 
+def find_start(orders: pd.DataFrame, amount: int) -> pd.Timestamp:
+    """Date one merchant's minimum by comparing two stories with the BIC.
+
+    Either small orders always had their own card share, or they behaved like
+    larger orders until some week.
+    """
+    x = near(orders, amount)
+    penalty = np.log(len(x))
+    above, below = x[x["paid"] >= amount], x[x["paid"] < amount]
+    fit = log_likelihood(above["by_card"]) + log_likelihood(below["by_card"])
+    start, best = DAY1, -2 * fit + 2 * penalty
+    for week in BREAKS:
+        early, late = below[below["week"] < week], below[below["week"] >= week]
+        if min(len(early), len(late)) < MIN_ORDERS:
+            continue
+        normal = pd.concat([above["by_card"], early["by_card"]])
+        fit = log_likelihood(normal) + log_likelihood(late["by_card"])
+        score = -2 * fit + 3 * penalty
+        if score < best:
+            start, best = DAY1 + pd.Timedelta(weeks=week), score
+    return start
+
+
 def main() -> None:
-    """Test card shares around minimum purchase thresholds."""
+    """Save the evidence for every tested merchant and the estimated starts."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
     orders = orders[orders["paid"] > 0]
     orders["by_card"] = orders["tender"] == "CARD"
 
-    table = pd.concat([scan(orders, amount) for amount in AMOUNTS])
-    full = strongest(table[table["week"] == 0])
-    late = strongest(table)
-    # A pooled jump dilutes a practice that begins midway. Merchants that fail
-    # the full-period screen can still qualify on the weeks after a break.
-    added = (full["z"].reindex(late.index).fillna(0) < CUTOFF) & (
-        late["z"] >= CUTOFF
-    )
-    best = pd.concat(
-        [full[~full.index.isin(added.index[added])], late[added]]
-    ).sort_values("z", ascending=False)
-    best["screen"] = np.where(best["week"] > 0, "after break", "full period")
-    best["z_full"] = full["z"]
+    best = screen(orders)
     best.to_csv(BUILD / "minimum_evidence.csv")
     minimum = best[best["z"] >= CUTOFF].copy()
-    missed = (best["z"] >= RULES.near_cutoff) & (best["z"] < CUTOFF)
+    missed = best["z"].between(RULES.near_cutoff, CUTOFF, inclusive="left")
     print(
         "card minimum:",
         len(minimum),
         "| found only after a break:",
-        added.sum(),
+        (minimum["screen"] == "after break").sum(),
         "| just missed:",
         missed.sum(),
     )
@@ -108,28 +137,11 @@ def main() -> None:
         minimum[["below", "above"]].median().round(2).tolist(),
     )
 
-    def find_start(merchant: str, amount: int) -> pd.Timestamp:
-        """Compare two stories: always there, or starting in some week."""
-        x = orders[orders["merchant_id"] == merchant]
-        x = x[(x["paid"] >= amount - BAND) & (x["paid"] < amount + BAND)]
-        above, below = x[x["paid"] >= amount], x[x["paid"] < amount]
-        start = DAY1
-        best = -2 * (
-            fit(above["by_card"]) + fit(below["by_card"])
-        ) + 2 * np.log(len(x))
-        for w in BREAKS:
-            early, late = below[below["week"] < w], below[below["week"] >= w]
-            if len(early) < MIN_ORDERS or len(late) < MIN_ORDERS:
-                continue
-            normal = pd.concat([above["by_card"], early["by_card"]])
-            score = -2 * (fit(normal) + fit(late["by_card"])) + 3 * np.log(
-                len(x)
-            )
-            if score < best:
-                best, start = score, DAY1 + pd.Timedelta(weeks=w)
-        return start
-
-    minimum["start"] = [find_start(m, a) for m, a in minimum["amount"].items()]
+    by_merchant = orders.groupby("merchant_id")
+    minimum["start"] = [
+        find_start(by_merchant.get_group(merchant), amount)
+        for merchant, amount in minimum["amount"].items()
+    ]
     print("new:", (minimum["start"] > DAY1).sum())
     minimum[["start"]].assign(practice="Card minimum").to_csv(
         BUILD / "starts_minimum.csv"

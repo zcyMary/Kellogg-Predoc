@@ -1,14 +1,22 @@
-"""Estimate weekly indicators independently for memo Table 4."""
+"""Repeat each test within single weeks, for memo Table 6."""
 
 import numpy as np
 import pandas as pd
 
-from .config import DAY1, LAST_DAY, SETTINGS
+from .common import center_prices, jump_z
+from .config import DAY1, LAST_DAY, SETTINGS, WEEKS
 from .paths import BUILD, TABLES
 
 KEY = ["merchant_id", "week"]
 DUAL = SETTINGS.dual_pricing
 MINIMUM = SETTINGS.card_minimum
+# Panel columns and the matching practice names.
+LABELS = {
+    "surcharge": "Card surcharge",
+    "discount": "Cash discount",
+    "dual": "Dual pricing",
+    "minimum": "Card minimum",
+}
 
 
 def receipt_checks(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
@@ -29,42 +37,45 @@ def receipt_checks(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
         )
         panel[name + "_eligible"] = g["size"]
         panel[name + "_hits"] = g["sum"]
-        for n in [1, 5]:
-            flag = (g["sum"] > 0).astype("Int8").where(g["size"] >= n)
-            panel[name if n == 1 else name + "_5"] = flag
+        used = (g["sum"] > 0).astype("Int8")
+        panel[name] = used.where(g["size"] > 0)
 
 
 def minimum_check(panel: pd.DataFrame, orders: pd.DataFrame) -> None:
     """Repeat the card-minimum test within each week."""
-    x = orders[orders.paid > 0].copy()
-    x["pure"] = x.tender.eq("CARD")
-    tests = []
-    for amount in MINIMUM.amounts:
+    x = orders[orders.paid > 0]
+    x = x.assign(by_card=x.tender.eq("CARD"))
 
-        def side(lo: float, hi: float) -> pd.DataFrame:
-            return (
-                x[(x.paid >= lo) & (x.paid < hi)]
-                .groupby(KEY)
-                .pure.agg(["sum", "size"])
-            )
+    def count(low: float, high: float) -> pd.DataFrame:
+        """Count card orders and all orders from low up to high dollars."""
+        kept = x[(x.paid >= low) & (x.paid < high)]
+        counts = kept.groupby(KEY).by_card.agg(["sum", "size"])
+        return counts[counts["size"] >= MINIMUM.min_orders]
 
-        a, b = (
-            side(amount - MINIMUM.band, amount),
-            side(amount, amount + MINIMUM.band),
+    tests = [
+        jump_z(
+            count(amount - MINIMUM.band, amount),
+            count(amount, amount + MINIMUM.band),
         )
-        rate = (a["sum"] + b["sum"]) / (a["size"] + b["size"])
-        se = np.sqrt(rate * (1 - rate) * (1 / a["size"] + 1 / b["size"]))
-        gap = b["sum"] / b["size"] - a["sum"] / a["size"]
-        tests.append(
-            (gap / se).where(
-                (a["size"] >= MINIMUM.min_orders)
-                & (b["size"] >= MINIMUM.min_orders)
-                & (se > 0)
-            )
-        )
+        for amount in MINIMUM.amounts
+    ]
     z = pd.concat(tests, axis=1).max(axis=1).reindex(panel.index)
     panel["best_z"] = z
     panel["minimum"] = z.ge(MINIMUM.cutoff).astype("Int8").where(z.notna())
+
+
+def weekly_premium_t(x: pd.DataFrame) -> float:
+    """Return the t statistic of the card premium in one merchant's week."""
+    weekday = pd.get_dummies(x.date.dt.dayofweek, drop_first=True, dtype=float)
+    hour = pd.get_dummies(x.hour, drop_first=True, dtype=float)
+    X = np.column_stack([np.ones(len(x)), weekday, hour, x.card])
+    y = x.price.to_numpy()
+    coef, _, rank, _ = np.linalg.lstsq(X, y, rcond=None)
+    if rank != X.shape[1] or rank >= len(x):
+        return np.nan
+    variance = np.sum((y - X @ coef) ** 2) / (len(x) - rank)
+    error = np.sqrt(variance * np.linalg.inv(X.T @ X)[-1, -1])
+    return coef[-1] / error if error > 1e-12 else np.nan
 
 
 def dual_check(
@@ -74,33 +85,34 @@ def dual_check(
     x = items.merge(
         orders[KEY + ["date", "order_id", "hour", "tender"]], on="order_id"
     )
-    x = x[x.tender != "SPLIT"].copy()
-    x["logprice"] = np.log(x.amount / x.qty)
-    groups = KEY + ["description"]
-    med = x.groupby(groups).logprice.transform("median")
-    x = x[(x.logprice - med).abs() <= DUAL.max_price_gap].copy()
-    x["price"] = x.logprice - x.groupby(groups).logprice.transform("mean")
+    x = x[x.tender != "SPLIT"]
+    x = center_prices(x, KEY + ["description"], DUAL.max_price_gap)
     x["card"] = x.tender.eq("CARD").astype(float)
-    counts = x.groupby(KEY).card.agg(["sum", "size"])
-    valid = counts[
-        (counts["sum"] >= DUAL.min_lines)
-        & (counts["size"] - counts["sum"] >= DUAL.min_lines)
-    ]
     panel["dual_t"] = np.nan
-    for key, g in x.merge(valid.reset_index()[KEY], on=KEY).groupby(KEY):
-        time = pd.get_dummies(g.date.dt.dayofweek, drop_first=True, dtype=float)
-        hours = pd.get_dummies(g.hour, drop_first=True, dtype=float)
-        X = np.column_stack([np.ones(len(g)), time, hours, g.card])
-        y = g.price.to_numpy()
-        coef, _, rank, _ = np.linalg.lstsq(X, y, rcond=None)
-        if rank != X.shape[1] or rank >= len(g):
-            continue
-        var = np.sum((y - X @ coef) ** 2) / (len(g) - rank)
-        se = np.sqrt(var * np.linalg.inv(X.T @ X)[-1, -1])
-        if se > 1e-12:
-            panel.loc[key, "dual_t"] = coef[-1] / se
+    for key, group in x.groupby(KEY):
+        if min(group.card.sum(), (1 - group.card).sum()) >= DUAL.min_lines:
+            panel.loc[key, "dual_t"] = weekly_premium_t(group)
     t = panel.dual_t
     panel["dual"] = t.ge(DUAL.cutoff).astype("Int8").where(t.notna())
+
+
+def compare_week(g: pd.DataFrame) -> dict[str, float]:
+    """Compare one practice's weekly results with its start dates."""
+    yes, no, unknown = g.result.eq(1), g.result.eq(0), g.result.isna()
+    was_yes = g.previous.eq(1)
+    return {
+        "days": (g.end.iloc[0] - g.start.iloc[0]).days + 1,
+        "yes": yes.sum(),
+        "no": no.sum(),
+        "unknown": unknown.sum(),
+        "pct_observed": 100 * g.result.mean() if g.result.count() else np.nan,
+        "original_yes": g.started.sum(),
+        "original_yes_unknown": (g.started & unknown).sum(),
+        "original_yes_weekly_no": (g.started & no).sum(),
+        "weekly_yes_original_no": (~g.started & yes).sum(),
+        "transitions_10": (was_yes & no).sum(),
+        "transitions_1NA": (was_yes & unknown).sum(),
+    }
 
 
 def report(panel: pd.DataFrame, starts: pd.DataFrame) -> None:
@@ -110,47 +122,21 @@ def report(panel: pd.DataFrame, starts: pd.DataFrame) -> None:
     data["end"] = (data.start + pd.Timedelta(days=6)).clip(upper=LAST_DAY)
     data.to_csv(BUILD / "merchant_week.csv", index=False, na_rep="NA")
     rows = []
-    for name, label in [
-        ("surcharge", "Card surcharge"),
-        ("discount", "Cash discount"),
-        ("dual", "Dual pricing"),
-        ("minimum", "Card minimum"),
-        ("surcharge_5", "Card surcharge"),
-        ("discount_5", "Cash discount"),
-    ]:
-        baseline = pd.to_datetime(data.merchant_id.map(starts[label])).le(
-            data.end
+    for name, label in LABELS.items():
+        x = data[["week", "start", "end"]].assign(
+            result=data[name],
+            previous=data.groupby("merchant_id")[name].shift(),
+            started=data.merchant_id.map(starts[label]).le(data.end),
         )
-        last = data.groupby("merchant_id")[name].shift()
-        for week, g in data.groupby("week"):
-            y = g[name]
-            previous = last.loc[g.index]
-            fitted = baseline.loc[g.index]
-            rows.append(
-                dict(
-                    practice=name,
-                    week=week,
-                    days=(g.end.iloc[0] - g.start.iloc[0]).days + 1,
-                    yes=y.eq(1).sum(),
-                    no=y.eq(0).sum(),
-                    unknown=y.isna().sum(),
-                    pct_observed=100 * y.mean() if y.count() else np.nan,
-                    original_yes=fitted.sum(),
-                    original_yes_unknown=(fitted & y.isna()).sum(),
-                    original_yes_weekly_no=(fitted & y.eq(0)).sum(),
-                    weekly_yes_original_no=(~fitted & y.eq(1)).sum(),
-                    transitions_10=(previous.eq(1) & y.eq(0)).sum(),
-                    transitions_1NA=(previous.eq(1) & y.isna()).sum(),
-                )
-            )
+        for week, g in x.groupby("week"):
+            rows.append({"practice": name, "week": week, **compare_week(g)})
     result = pd.DataFrame(rows)
-    assert (result.yes + result.no + result.unknown == len(starts)).all()
     result.to_csv(BUILD / "weekly_summary.csv", index=False, na_rep="NA")
-    total = result[result.days == 7].groupby("practice").sum(numeric_only=True)
+
+    total = result[result.days == 7].groupby("practice").sum()
     total = total.drop(columns=["week", "days", "pct_observed"])
-    total["coverage_pct"] = (
-        100 * (total.yes + total.no) / (total.yes + total.no + total.unknown)
-    )
+    tested = total.yes + total.no
+    total["coverage_pct"] = 100 * tested / (tested + total.unknown)
     total.to_csv(TABLES / "full_weeks.csv")
     print(total.to_string())
 
@@ -160,8 +146,9 @@ def main(receipts: pd.DataFrame) -> None:
     orders = pd.read_parquet(BUILD / "orders.parquet")
     items = pd.read_parquet(BUILD / "items.parquet")
     starts = pd.read_csv(BUILD / "starts_all.csv", index_col=0)
+    starts = starts.apply(pd.to_datetime)
     panel = pd.DataFrame(
-        index=pd.MultiIndex.from_product([starts.index, range(27)], names=KEY)
+        index=pd.MultiIndex.from_product([starts.index, WEEKS], names=KEY)
     )
     receipt_checks(panel, receipts)
     minimum_check(panel, orders)

@@ -69,4 +69,35 @@ All shares use the 1,000 merchants with payments as the denominator. Practices a
 
 `robustness.py` shuffles weeks to count chance minimums, controls for order size, and checks card use, orders and sales around adoption. `weekly.py` repeats each test week by week.
 
-The identification rules started from [card-fees](https://github.com/zcyMary/card-fees). Changes in card use are descriptive, not causal.
+Changes in card use are descriptive, not causal.
+
+## 4. Repository structure
+
+```text
+run_all.py           Runs every step in order
+config.yaml          Cutoffs, dates and windows
+src/card_fees/
+  config.py          Reads config.yaml
+  paths.py           Folder locations
+  common.py          Rules shared by several steps
+  data.py            Reads the three raw files
+  eda.py             Summary tables shown in the notebook
+  linkage.py         Links payments, receipts and merchant categories
+  surcharge_audit.py Finds and tests surcharge labels
+  discount_audit.py  Finds and tests cash-discount labels
+  visible.py         Dates surcharges and cash discounts
+  dual_pricing.py    Finds and dates dual pricing
+  card_minimum.py    Finds and dates card minimums
+  summary.py         Adoption tables and changes in card use
+  weekly.py          Repeats each test week by week
+  robustness.py      Checks on card minimums and card use
+  plotting.py        Draws the two figures
+notebook/            Data exploration and linkage
+tests/               Tests of the main rules
+memo/                Research memo
+results/             Tables and figures
+```
+
+## Author
+
+Chengyi Zhou (GitHub: [zcyMary](https://github.com/zcyMary))

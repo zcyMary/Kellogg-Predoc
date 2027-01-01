@@ -1,9 +1,11 @@
-"""Check cash-discount labels against amounts, tenders and alternative rules."""
+"""Find cash-discount labels and test them against how orders were paid."""
 
 from collections.abc import Callable
 
 import pandas as pd
 
+from .common import start_dates
+from .config import DAY1
 from .paths import BUILD
 
 
@@ -59,8 +61,8 @@ def compare(
     print(patterns.to_string())
 
 
-def check_orders(orders: pd.DataFrame, day1: pd.Timestamp) -> pd.Series:
-    """Check same-store card receipts and compare alternatives with cash-only starts."""
+def check_orders(orders: pd.DataFrame) -> pd.Series:
+    """Date cash discounts under three rules and return the main one."""
     eligible = orders[orders["item"].gt(0)]
     cash = eligible[eligible.tender.eq("CASH")]
     mixed = eligible[eligible.tender.isin(["CASH", "SPLIT"])]
@@ -80,11 +82,7 @@ def check_orders(orders: pd.DataFrame, day1: pd.Timestamp) -> pd.Series:
         ("Cash, negative", cash, cash.discount.lt(0)),
         ("Cash or split, nonzero", mixed, mixed.discount.ne(0)),
     ]:
-        earliest = sample.groupby("merchant_id").date.min()
-        observed = sample[hit].groupby("merchant_id").date.min()
-        dates = observed.mask(
-            observed.eq(earliest.reindex(observed.index)), day1
-        )
+        dates = start_dates(sample, sample[hit])
         if not results:
             baseline = dates
         common = baseline.index.intersection(dates.index)
@@ -94,7 +92,7 @@ def check_orders(orders: pd.DataFrame, day1: pd.Timestamp) -> pd.Series:
                 rule,
                 hit.sum(),
                 len(dates),
-                (dates > day1).sum(),
+                (dates > DAY1).sum(),
                 len(dates.index.difference(baseline.index)),
                 len(baseline.index.difference(dates.index)),
                 changed,

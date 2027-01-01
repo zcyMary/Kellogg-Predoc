@@ -1,12 +1,27 @@
-"""Validate the receipt dictionary without using payment type to define a fee."""
+"""Find surcharge labels and test them against how orders were paid."""
 
 import pandas as pd
 
+from .common import start_dates
 from .paths import BUILD
+
+# A wide net for review. It includes tips, taxes and some menu items.
+CANDIDATES = (
+    r"\b(?:"
+    r"fee|charge|surcharge|adjustment|processing|credit|"
+    r"service|card|debit|payment|levy|gratuity|tip|tax|"
+    r"discount|save|savings"
+    r")\b|%"
+)
+# The labels counted as surcharges, chosen by hand and tested in compare().
+SURCHARGES = (
+    "surcharge|cc fee|card processing fee|svc fee - card"
+    "|convenience fee|non-cash adjustment"
+)
 
 
 def classify(text: pd.Series) -> pd.DataFrame:
-    """Steps 1–2. Inventory the vocabulary and flag broad candidates for review."""
+    """List every description, flag possible fees and name the surcharges."""
     labels = (
         text.value_counts()
         .rename("lines")
@@ -14,13 +29,10 @@ def classify(text: pd.Series) -> pd.DataFrame:
         .to_frame()
     )
     descriptions = labels.index.to_series()
-    terms = r"\b(?:fee|charge|surcharge|adjustment|processing|credit|service|card|debit|payment|levy|gratuity|tip|tax|discount|save|savings)\b|%"
-    labels["candidate"] = descriptions.str.contains(terms)
-
-    # These are analyst choices. Payment comparisons below test their fit.
-    patterns = "surcharge|cc fee|card processing fee|svc fee - card"
-    patterns += "|convenience fee|non-cash adjustment"
-    labels["pattern"] = descriptions.str.extract(f"({patterns})", expand=False)
+    labels["candidate"] = descriptions.str.contains(CANDIDATES)
+    labels["pattern"] = descriptions.str.extract(
+        f"({SURCHARGES})", expand=False
+    )
     return labels
 
 
@@ -41,7 +53,7 @@ def compare(
     text: pd.Series,
     orders: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Steps 3–5. Compare tenders, consolidate variants and search for omissions."""
+    """Count labels by payment type and search for missed surcharges."""
     rows = lines.loc[lines.amount.ne(0), ["order_id"]].copy()
     rows["description"] = text.loc[rows.index]
     payments = orders[["order_id", "merchant_id", "tender", "funding"]].copy()
@@ -83,7 +95,7 @@ def sensitivity(
     cash: pd.DataFrame,
     merchant_count: int,
 ) -> pd.DataFrame:
-    """Step 6. Reapply the nonzero order rule with and without convenience fees."""
+    """Count surcharging merchants with and without convenience fees."""
     rows = []
     for rule, keep in [
         ("All patterns", pattern.notna()),
@@ -122,7 +134,7 @@ def sensitivity(
     return result
 
 
-def funding_check(card: pd.DataFrame, day1: pd.Timestamp) -> pd.DataFrame:
+def funding_check(card: pd.DataFrame) -> pd.DataFrame:
     """Estimate starts by funding type and retain the earliest for each merchant."""
     kinds = ["credit", "debit", "prepaid"]
     if not card.funding.isin(kinds).all():
@@ -133,8 +145,6 @@ def funding_check(card: pd.DataFrame, day1: pd.Timestamp) -> pd.DataFrame:
     for kind in kinds:
         x = card.loc[card.funding == kind, ["merchant_id", "date", "surcharge"]]
         hit = x[x.surcharge.ne(0)]
-        first = x.groupby("merchant_id").date.min()
-        observed = hit.groupby("merchant_id").date.min()
         detail[kind + "_eligible"] = (
             x.groupby("merchant_id").size().reindex(detail.index, fill_value=0)
         )
@@ -143,10 +153,8 @@ def funding_check(card: pd.DataFrame, day1: pd.Timestamp) -> pd.DataFrame:
             .size()
             .reindex(detail.index, fill_value=0)
         )
-        detail[kind + "_first_hit"] = observed
-        detail[kind + "_start"] = observed.mask(
-            observed.eq(first.reindex(observed.index)), day1
-        )
+        detail[kind + "_first_hit"] = hit.groupby("merchant_id").date.min()
+        detail[kind + "_start"] = start_dates(x, hit)
 
     # A fee-free debit order cannot rule out an existing credit-only fee.
     detail["any_start"] = detail[[k + "_start" for k in kinds]].min(axis=1)

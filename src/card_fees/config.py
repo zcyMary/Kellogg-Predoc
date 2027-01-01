@@ -108,4 +108,7 @@ def load_settings(path: Path = ROOT / "config.yaml") -> Settings:
 SETTINGS = load_settings()
 DAY1 = pd.Timestamp(SETTINGS.study.start)
 LAST_DAY = pd.Timestamp(SETTINGS.study.end)
+# Weeks run from 0. The last one can be shorter than seven days.
+WEEKS = range((LAST_DAY - DAY1).days // 7 + 1)
+FULL_WEEKS = range(((LAST_DAY - DAY1).days + 1) // 7)
 BREAKS = range(SETTINGS.study.first_break, SETTINGS.study.last_break + 1)

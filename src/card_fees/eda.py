@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+from .paths import BUILD
+
 
 def inventory(**tables: pd.DataFrame) -> pd.DataFrame:
     """Show full dimensions and source headers."""
@@ -170,8 +172,6 @@ def directory_coverage(
 
 def save_frequencies(df: pd.DataFrame, name: str) -> None:
     """Keep full counts outside the displayed tables."""
-    from .paths import BUILD
-
     folder = BUILD / "frequencies" / name
     folder.mkdir(parents=True, exist_ok=True)
     for field in df:
