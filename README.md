@@ -26,12 +26,6 @@ The three raw files are included in `data/raw/`, so there is nothing to download
 | Identify practices and analyse card use | `pixi run --locked analysis` | Three raw files | The linked orders, receipt lines and linkage checks, classification evidence, adoption dates, summary tables and figures |
 | Test the main rules | `pixi run --locked test` | Small examples defined in the tests | Test status in the terminal only |
 
-The lock file covers Windows, macOS (Intel and Apple silicon) and Linux (x86-64 and ARM). It was tested with Pixi 0.40 to 0.87.
-
-- An error such as ``unknown field `workspace` `` means that Pixi is too old. Update it as in step 2.
-- Recent versions may suggest upgrading the lock file. The message is harmless and needs no action.
-- If you cannot update Pixi, use the setup with pip below.
-
 ### Alternative setup with pip
 
 To run the analysis without Pixi, use Python 3.12 or later in a fresh environment and run the following commands. They produce the same analysis outputs as the Pixi analysis task.
