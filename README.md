@@ -10,11 +10,11 @@ Copy the original `data/` directory from the [exercise files](https://github.com
 
 ### Set up and run the project with Pixi
 
-1. **Install [Pixi](https://github.com/prefix-dev/pixi#installation) if needed.** Run the command for your operating system, then reopen your terminal.
+1. **If you do not have [Pixi](https://github.com/prefix-dev/pixi#installation), install it.** Run the command for your operating system, then reopen your terminal. You can skip step 2.
    - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
    - Windows (PowerShell): `winget install prefix-dev.pixi`
-2. **Check the version.** Run `pixi --version`. The project needs Pixi 0.40 or later. If yours is older, update it the same way you installed it, then reopen your terminal.
-   - Installed with the command above on macOS or Linux: `pixi self-update`
+2. **If you already had Pixi, check its version.** Run `pixi --version`. Version 0.40 or later works as it is. Only an older version needs an update, using the command that matches how you installed it:
+   - Installed with the macOS or Linux command in step 1: `pixi self-update`
    - Installed with Homebrew: `brew upgrade pixi`
    - Installed with winget on Windows: `winget upgrade prefix-dev.pixi`
 3. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
