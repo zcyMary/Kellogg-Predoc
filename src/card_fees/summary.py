@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from .config import DAY1, LAST_DAY, SETTINGS
+from .config import DAY1, LAST_DAY, SETTINGS, WEEKS
 from .paths import BUILD, TABLES
 
 WINDOW = SETTINGS.card_use
@@ -49,6 +49,13 @@ def new_by_month(starts: pd.DataFrame) -> pd.DataFrame:
     months = starts[starts > DAY1].apply(lambda s: s.dt.month.value_counts())
     months = months.fillna(0).astype(int)
     return months.set_axis(months.index.astype(int)).rename_axis("month")
+
+
+def new_by_week(starts: pd.DataFrame) -> pd.DataFrame:
+    """Count new starts in each week, numbered from 0 on the first day."""
+    weeks = starts[starts > DAY1].apply(lambda s: (s - DAY1).dt.days // 7)
+    counts = weeks.apply(lambda s: s.value_counts()).reindex(WEEKS)
+    return counts.fillna(0).astype(int).rename_axis("week")
 
 
 def daily_shares(starts: pd.DataFrame) -> pd.DataFrame:
@@ -129,6 +136,7 @@ def main() -> None:
         "summary": count_merchants(starts),
         "new_by_month": new_by_month(starts),
         "by_type": by_type,
+        "new_by_week": new_by_week(starts),
         "daily_shares": daily_shares(starts),
     }
     for name, table in tables.items():

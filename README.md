@@ -46,6 +46,7 @@ Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), 
 | Linkage counts | `tables/linkage.csv` |
 | Table 1 | `tables/summary.csv` |
 | Table 2 | `tables/new_by_month.csv` |
+| New starts by week | `tables/new_by_week.csv` |
 | Table 3 | `tables/by_type.csv` |
 | Table 4 | `tables/response.csv` (before, sales, card dollars) and `tables/effect.csv` (after) |
 | Table 5 | `tables/full_weeks.csv` |
