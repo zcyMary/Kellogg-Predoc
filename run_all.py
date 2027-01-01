@@ -66,7 +66,7 @@ def main() -> None:
     summary.main()
     weekly.main(receipts)
     robustness.main()
-    plotting.main()
+    plotting.main(receipts)
 
 
 if __name__ == "__main__":

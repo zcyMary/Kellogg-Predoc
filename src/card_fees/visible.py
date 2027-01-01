@@ -154,5 +154,13 @@ def main() -> pd.DataFrame:
     items = lines[(lines["type"] == "item") & (lines["amount"] > 0)]
     items.to_parquet(BUILD / "items.parquet")
     return orders[
-        ["merchant_id", "week", "tender", "funding", "surcharge", "discount"]
+        [
+            "merchant_id",
+            "date",
+            "week",
+            "tender",
+            "funding",
+            "surcharge",
+            "discount",
+        ]
     ]

@@ -53,6 +53,7 @@ Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), 
 | Table 7 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
 | Minimum robustness: chance findings and order size | `tables/minimum_checks.csv` |
 | Figures 1 and 2 | `figures/prevalence.png`, `figures/starts.png` (from `tables/daily_shares.csv` and `tables/new_by_month.csv`) |
+| Figure 3 | `figures/surcharge_example.png` (receipts at merchant M6479) |
 | Merchant examples | `build/minimum_evidence.csv`, `build/dual_evidence.csv` |
 | Start dates for every merchant | `build/starts_all.csv` |
 
@@ -91,7 +92,7 @@ src/card_fees/
   summary.py         Adoption tables and changes in card use
   weekly.py          Repeats each test week by week
   robustness.py      Checks on card minimums and card use
-  plotting.py        Draws the two figures
+  plotting.py        Draws the three figures
 notebook/            Data exploration and linkage
 tests/               Tests of the main rules
 memo/                Research memo
