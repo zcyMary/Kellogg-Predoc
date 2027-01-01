@@ -35,44 +35,57 @@ python run_all.py
 
 Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), with a comment for each. `src/card_fees/config.py` reads the file and stops the run if a setting is missing, misspelled or out of range. The memo is not regenerated, so its numbers match the settings supplied here.
 
-## 2. Find the memo's numbers
+## 2. Read the results
 
-`run_all.py` prints a log and writes everything to `results/`.
+`run_all.py` writes everything to `results/`. The table follows the order of the analysis and shows where each file is used in the memo. Files in `build/` are intermediate evidence. They are created on your computer and are not stored on GitHub.
 
-| Memo | File |
-| --- | --- |
-| Linkage counts | `tables/linkage.csv` |
-| Table 1 | `tables/summary.csv` |
-| Table 2 | `tables/new_by_month.csv` |
-| New starts by week | `tables/new_by_week.csv` |
-| Table 3 | `tables/by_type.csv` |
-| Table 4 | `tables/response.csv` (before, sales, card dollars) and `tables/effect.csv` (after) |
-| Table 5 | `tables/full_weeks.csv` |
-| Table 6 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
-| Windows of three to twelve weeks | `tables/effect_windows.csv` |
-| Minimum robustness: chance findings and order size | `tables/minimum_checks.csv` |
-| Figures 1 and 2 | `figures/prevalence.png`, `figures/starts.png` (from `tables/daily_shares.csv` and `tables/new_by_month.csv`) |
-| Merchant examples | `build/minimum_evidence.csv`, `build/dual_evidence.csv` |
-| Start dates for every merchant | `build/starts_all.csv` |
+| File in `results/` | What it contains | In the memo |
+| --- | --- | --- |
+| **Linking the files** | | |
+| `tables/linkage.csv` | Matched orders, unmatched payments and receipts, and the shifted-ID check | Section 1 |
+| `build/orders.parquet` | One row per paid order, with its receipt total and industry code | |
+| `build/lines.parquet` | One row per receipt line | |
+| `build/items.parquet` | Receipt lines for products only, without fees, discounts, taxes and tips | |
+| **Card surcharges** | | |
+| `build/description_audit.csv` | Every receipt description, counted by payment type | Section 1 |
+| `build/fee_candidates.csv` | The descriptions that could be fees | Section 1 |
+| `build/surcharge_patterns.csv` | The six kinds of surcharge label, counted by payment type | |
+| `build/surcharge_review.csv` | Other descriptions that never appear on cash orders | |
+| `build/surcharge_funding.csv`, `build/surcharge_combinations.csv` | Surcharges on credit, debit and prepaid cards, by merchant and in total | Section 1 |
+| `build/surcharge_sensitivity.csv`, `build/convenience_check.csv` | Counts with and without convenience fees, and the check on cash orders | Section 1 |
+| `build/surcharge_evidence.csv`, `build/flat_evidence.csv` | First use and later use of surcharges, and of fees charged to everyone | |
+| **Cash discounts** | | |
+| `build/discount_candidates.csv`, `build/discount_patterns.csv` | The decision for every description, and the labels selected | Table 6 |
+| `build/discount_review.csv` | Negative or cash-only descriptions that were not selected | |
+| `build/discount_card_check.csv`, `build/discount_sensitivity.csv` | Card orders after the first discount, and counts under three rules | Section 1 |
+| `build/discount_evidence.csv` | First use and later use of each merchant's discount | |
+| **Dual pricing** | | |
+| `build/dual_evidence.csv` | Card premium, test statistics and start date for each tested merchant | Section 1 |
+| `build/dual_weaker_after_break.csv` | Merchants whose premium faded but are still counted | Section 2 |
+| **Card minimums** | | |
+| `build/minimum_evidence.csv` | Largest jump in card use for each tested merchant | Section 1 |
+| `build/minimum_size.csv` | Check that the jump remains after controlling for order size | |
+| `tables/minimum_checks.csv` | Merchants found before and after the break search, chance findings and weak cases | Section 1 |
+| **Adoption** | | |
+| `build/starts_visible.csv`, `build/starts_dual.csv`, `build/starts_minimum.csv` | Start dates by practice | |
+| `build/starts_all.csv` | Start dates of all practices for all 1,000 merchants | Source of Tables 1 to 4 |
+| `tables/summary.csv` | Merchants using each practice on April 1 and September 30 | Table 1 |
+| `tables/new_by_month.csv`, `figures/starts.png` | New starts by month | Table 2, Figure 2 |
+| `tables/new_by_week.csv` | New starts by week | Section 2 |
+| `tables/by_type.csv` | Share of merchants using each practice, by merchant type | Table 3 |
+| `tables/daily_shares.csv`, `figures/prevalence.png` | Share of merchants using each practice on each day | Figure 1 |
+| `figures/surcharge_example.png` | Card orders at one merchant before and after its first surcharge | |
+| **Did merchants stop?** | | |
+| `tables/full_weeks.csv` | Results of the weekly tests, by practice | Table 5 |
+| `build/merchant_week.csv`, `build/weekly_summary.csv` | The same tests by merchant and week, and by practice and week | |
+| **Card use after adoption** | | |
+| `tables/effect.csv` | Change in the share of card orders after adoption | Table 4 |
+| `tables/response.csv` | Trend before adoption, and changes in orders, sales and card dollars | Table 4 |
+| `tables/effect_windows.csv` | The change with windows of three to twelve weeks | Section 3 |
 
-`figures/surcharge_example.png` is not in the memo. It shows how the receipts of one merchant, M6479, reveal its start date.
+The median card premium and the share of September card dollars are printed while the analysis runs. `pixi run --locked notebook` also writes `build/frequencies/`, which counts every value in the raw files.
 
-Files in `results/build/` are created locally and ignored by Git. The median card premium and the share of September card dollars appear in the log.
-
-## 3. How each practice is identified
-
-All shares use the 1,000 merchants with payments as the denominator. Practices are carried forward from their estimated start.
-
-- **Card surcharge** (`visible.py`, `surcharge_audit.py`): a fee label that appears on card orders and never on cash orders.
-- **Cash discount** (`visible.py`, `discount_audit.py`): a negative line that appears on cash orders and never on card orders.
-- **Dual pricing** (`dual_pricing.py`): a card premium of at least four standard errors for the same item at the same merchant, over the whole period or on one side of a break. Merchants whose premium weakens after a break stay in the count and are listed in `build/dual_weaker_after_break.csv`.
-- **Card minimum** (`card_minimum.py`): a jump in card use of at least five standard errors at $5, $10, $15, $20 or $25. The test runs on the whole period, then on the weeks after each possible break, so that minimums introduced midway are not diluted.
-
-`robustness.py` shuffles weeks to count chance minimums, controls for order size, and checks card use, orders and sales around adoption. `weekly.py` repeats each test week by week.
-
-Changes in card use are descriptive, not causal.
-
-## 4. Repository structure
+## 3. Repository structure
 
 ```text
 run_all.py           Runs every step in order
