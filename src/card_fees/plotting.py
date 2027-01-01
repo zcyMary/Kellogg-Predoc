@@ -84,7 +84,7 @@ def draw_surcharge(ax: Axes, card: pd.DataFrame) -> None:
 
 def finish(ax: Axes, title: str, name: str) -> None:
     """Apply the shared style and save the chart."""
-    ax.set_title(title + "  |  2025", loc="left", pad=14, weight="bold")
+    ax.set_title(f"{title}, 2025", loc="left", pad=14, weight="bold")
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.set_axisbelow(True)
     ax.grid(axis="y", alpha=0.22)
@@ -108,7 +108,7 @@ def main(receipts: pd.DataFrame) -> None:
 
     _, ax = plt.subplots(**size)
     draw_starts(ax, monthly[daily.columns])
-    finish(ax, "New starts by month, excluding baseline users", "starts")
+    finish(ax, "New starts by month", "starts")
 
     card = receipts[
         (receipts["merchant_id"] == EXAMPLE) & (receipts["tender"] == "CARD")
