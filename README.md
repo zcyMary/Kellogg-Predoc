@@ -6,7 +6,7 @@ This project links payments, receipt lines and merchant categories from April th
 
 ## 1. Set up the project
 
-Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
+The three raw files are included in `data/raw/`, so there is nothing to download. They are unchanged copies of the [exercise files](https://github.com/luluywang/predoc-card-fees-data).
 
 ### Set up and run the project with Pixi
 
@@ -100,6 +100,7 @@ The median card premium and the share of September card dollars are printed whil
 ```text
 run_all.py           Runs every step in order
 config.yaml          Cutoffs, dates and windows
+data/raw/            The three original files
 src/card_fees/
   config.py          Reads config.yaml
   paths.py           Folder locations
