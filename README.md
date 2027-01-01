@@ -13,8 +13,12 @@ Copy the original `data/` directory from the [exercise files](https://github.com
 1. **Install [Pixi](https://github.com/prefix-dev/pixi#installation) if needed.** Run the command for your operating system, then reopen your terminal.
    - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
    - Windows (PowerShell): `winget install prefix-dev.pixi`
-2. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
-3. **Run the project.** From the same folder, use the second row below to reproduce the full analysis. The [notebook](notebook/exploratory_analysis_and_linkage.ipynb) and tests are optional.
+2. **Check the version.** Run `pixi --version`. The project needs Pixi 0.40 or later. If yours is older, update it the same way you installed it, then reopen your terminal.
+   - Installed with the command above on macOS or Linux: `pixi self-update`
+   - Installed with Homebrew: `brew upgrade pixi`
+   - Installed with winget on Windows: `winget upgrade prefix-dev.pixi`
+3. **Set up the project environment.** Run `pixi install --locked` from the folder containing `pixi.toml`.
+4. **Run the project.** From the same folder, use the second row below to reproduce the full analysis. The [notebook](notebook/exploratory_analysis_and_linkage.ipynb) and tests are optional.
 
 | Step | Command | Reads | Writes |
 | --- | --- | --- | --- |
@@ -22,7 +26,11 @@ Copy the original `data/` directory from the [exercise files](https://github.com
 | Identify practices and analyse card use | `pixi run --locked analysis` | Three raw files | The linked orders, receipt lines and linkage checks, classification evidence, adoption dates, summary tables and figures |
 | Test the main rules | `pixi run --locked test` | Small examples defined in the tests | Test status in the terminal only |
 
-The lock file covers Windows, macOS (Intel and Apple silicon) and Linux (x86-64 and ARM). It installs with Pixi 0.40 or later, tested up to 0.87. Recent versions may suggest upgrading the lock file. The message is harmless and needs no action.
+The lock file covers Windows, macOS (Intel and Apple silicon) and Linux (x86-64 and ARM). It was tested with Pixi 0.40 to 0.87.
+
+- An error such as ``unknown field `workspace` `` means that Pixi is too old. Update it as in step 2.
+- Recent versions may suggest upgrading the lock file. The message is harmless and needs no action.
+- If you cannot update Pixi, use the setup with pip below.
 
 ### Alternative setup with pip
 
