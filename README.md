@@ -1,6 +1,8 @@
 # Kellogg Predoc
 
-This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use. The full run takes about one minute.
+Chengyi Zhou
+
+This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use.
 
 ## 1. Set up the project
 
