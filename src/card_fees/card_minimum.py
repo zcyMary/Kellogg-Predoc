@@ -79,6 +79,7 @@ def screen(orders: pd.DataFrame) -> pd.DataFrame:
     best = best.sort_values("z", ascending=False)
     best["screen"] = np.where(best["week"] > 0, "after break", "full period")
     best["z_full"] = full["z"]
+    best["z_any"] = late["z"]
     return best
 
 
@@ -122,7 +123,8 @@ def main() -> None:
     best = screen(orders)
     best.to_csv(BUILD / "minimum_evidence.csv")
     minimum = best[best["z"] >= CUTOFF].copy()
-    missed = best["z"].between(RULES.near_cutoff, CUTOFF, inclusive="left")
+    # A looser cutoff applies to the full period and to every later window.
+    missed = best["z_any"].between(RULES.near_cutoff, CUTOFF, inclusive="left")
     print(
         "card minimum:",
         len(minimum),
