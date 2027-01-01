@@ -51,6 +51,7 @@ Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), 
 | Table 4 | `tables/response.csv` (before, sales, card dollars) and `tables/effect.csv` (after) |
 | Table 5 | `tables/full_weeks.csv` |
 | Table 6 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
+| Windows of three to twelve weeks | `tables/effect_windows.csv` |
 | Minimum robustness: chance findings and order size | `tables/minimum_checks.csv` |
 | Figures 1 and 2 | `figures/prevalence.png`, `figures/starts.png` (from `tables/daily_shares.csv` and `tables/new_by_month.csv`) |
 | Merchant examples | `build/minimum_evidence.csv`, `build/dual_evidence.csv` |

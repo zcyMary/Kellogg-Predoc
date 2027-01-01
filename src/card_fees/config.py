@@ -59,6 +59,7 @@ class Robustness:
     seed: int
     max_paid: float
     weak_below: float
+    windows: list[int]
 
 
 @dataclass(frozen=True)

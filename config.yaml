@@ -45,3 +45,5 @@ robustness:
   max_paid: 60
   # 0.1% critical value of a chi-squared with one degree of freedom.
   weak_below: 10.83
+  # Weeks before and after adoption, tried in place of the card_use window.
+  windows: [3, 4, 6, 8, 10, 12]

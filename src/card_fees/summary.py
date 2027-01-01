@@ -3,10 +3,9 @@
 import numpy as np
 import pandas as pd
 
-from .config import DAY1, LAST_DAY, SETTINGS, WEEKS
+from .config import DAY1, LAST_DAY, SETTINGS, WEEKS, CardUse
 from .paths import BUILD, TABLES
 
-WINDOW = SETTINGS.card_use
 PRACTICES = ["Dual pricing", "Card minimum", "Card surcharge", "Cash discount"]
 TYPES = {
     "5812": "Restaurants",
@@ -75,7 +74,10 @@ def september_card_share(orders: pd.DataFrame, users: pd.Index) -> float:
 
 
 def card_share_change(
-    x: pd.DataFrame, others: pd.Series, start: pd.Timestamp
+    x: pd.DataFrame,
+    others: pd.Series,
+    start: pd.Timestamp,
+    window: CardUse,
 ) -> float:
     """Change in one merchant's card share around its start, in points.
 
@@ -83,9 +85,9 @@ def card_share_change(
     at merchants with no practice (`others`) is subtracted.
     """
     week = (start - DAY1).days // 7
-    before = x[x["week"].between(week - WINDOW.weeks_before, week - 1)]
-    after = x[x["week"].between(week + 1, week + WINDOW.weeks_after)]
-    if min(before["size"].sum(), after["size"].sum()) < WINDOW.min_orders:
+    before = x[x["week"].between(week - window.weeks_before, week - 1)]
+    after = x[x["week"].between(week + 1, week + window.weeks_after)]
+    if min(before["size"].sum(), after["size"].sum()) < window.min_orders:
         return np.nan
     own_before = before["sum"].sum() / before["size"].sum()
     own_after = after["sum"].sum() / after["size"].sum()
@@ -93,7 +95,9 @@ def card_share_change(
     return (own_after - own_before - normal) * 100
 
 
-def card_use_effect(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
+def card_use_effect(
+    orders: pd.DataFrame, starts: pd.DataFrame, window: CardUse
+) -> pd.DataFrame:
     """Average the change in card share over new users of each practice."""
     orders = orders[orders["paid"] > 0]
     orders = orders.assign(by_card=orders["tender"] != "CASH")
@@ -113,7 +117,9 @@ def card_use_effect(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
         new = starts.loc[starts[practice] > DAY1, practice]
         changes = pd.Series(
             [
-                card_share_change(by_merchant.get_group(m), others, start)
+                card_share_change(
+                    by_merchant.get_group(m), others, start, window
+                )
                 for m, start in new.items()
             ]
         ).dropna()
@@ -141,7 +147,7 @@ def main() -> None:
     }
     for name, table in tables.items():
         table.to_csv(TABLES / f"{name}.csv")
-    effect = card_use_effect(orders, starts)
+    effect = card_use_effect(orders, starts, SETTINGS.card_use)
     effect.to_csv(TABLES / "effect.csv", index=False)
     for table in [*list(tables.values())[:3], effect]:
         print(table.to_string())

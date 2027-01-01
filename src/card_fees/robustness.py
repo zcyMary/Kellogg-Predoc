@@ -1,11 +1,14 @@
 """Stress-test the card-minimum rule and the card-use comparison."""
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 
 from .card_minimum import AMOUNTS, BAND, CUTOFF, scan, strongest
 from .config import DAY1, FULL_WEEKS, SETTINGS
 from .paths import BUILD, TABLES
+from .summary import card_use_effect
 
 RULES = SETTINGS.robustness
 WINDOW = SETTINGS.card_use
@@ -138,6 +141,16 @@ def response(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index("practice").round(1)
 
 
+def window_check(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
+    """Repeat the change in card share with shorter and longer windows."""
+    changes = {}
+    for weeks in RULES.windows:
+        window = replace(WINDOW, weeks_before=weeks, weeks_after=weeks)
+        effect = card_use_effect(orders, starts, window)
+        changes[weeks] = effect.set_index("practice")["change"]
+    return pd.DataFrame(changes).T.rename_axis("weeks")
+
+
 def main() -> None:
     """Save every robustness number quoted in the memo."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
@@ -170,3 +183,7 @@ def main() -> None:
     table = response(orders, starts)
     table.to_csv(TABLES / "response.csv")
     print(table.to_string())
+
+    windows = window_check(orders, starts)
+    windows.to_csv(TABLES / "effect_windows.csv")
+    print(windows.to_string())
