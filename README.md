@@ -53,9 +53,10 @@ Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), 
 | Table 6 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
 | Minimum robustness: chance findings and order size | `tables/minimum_checks.csv` |
 | Figures 1 and 2 | `figures/prevalence.png`, `figures/starts.png` (from `tables/daily_shares.csv` and `tables/new_by_month.csv`) |
-| Figure 3 | `figures/surcharge_example.png` (receipts at merchant M6479) |
 | Merchant examples | `build/minimum_evidence.csv`, `build/dual_evidence.csv` |
 | Start dates for every merchant | `build/starts_all.csv` |
+
+`figures/surcharge_example.png` is not in the memo. It shows how the receipts of one merchant, M6479, reveal its start date.
 
 Files in `results/build/` are created locally and ignored by Git. The median card premium and the share of September card dollars appear in the log.
 
