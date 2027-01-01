@@ -1,6 +1,6 @@
 # Kellogg Predoc
 
-This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices, checks surcharges against network limits and measures changes in card use. The full run takes about one minute.
+This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use. The full run takes about one minute.
 
 Read the [research memo](memo/main.pdf) or its [LaTeX source](memo/main.tex).
 
@@ -47,10 +47,9 @@ Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), 
 | Table 1 | `tables/summary.csv` |
 | Table 2 | `tables/new_by_month.csv` |
 | Table 3 | `tables/by_type.csv` |
-| Table 4 | `tables/surcharge_rules.csv` |
-| Table 5 | `tables/response.csv` (before, sales, card dollars) and `tables/effect.csv` (after) |
-| Table 6 | `tables/full_weeks.csv` |
-| Table 7 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
+| Table 4 | `tables/response.csv` (before, sales, card dollars) and `tables/effect.csv` (after) |
+| Table 5 | `tables/full_weeks.csv` |
+| Table 6 | `build/discount_patterns.csv`, `build/discount_candidates.csv` (Loyalty Reward) |
 | Minimum robustness: chance findings and order size | `tables/minimum_checks.csv` |
 | Figures 1 and 2 | `figures/prevalence.png`, `figures/starts.png` (from `tables/daily_shares.csv` and `tables/new_by_month.csv`) |
 | Figure 3 | `figures/surcharge_example.png` (receipts at merchant M6479) |

@@ -21,13 +21,6 @@ class Study:
 
 
 @dataclass(frozen=True)
-class Surcharge:
-    """Limit used to flag high surcharge rates."""
-
-    rate_limit: float
-
-
-@dataclass(frozen=True)
 class DualPricing:
     """Rules for finding card premiums on the same item."""
 
@@ -73,7 +66,6 @@ class Settings:
     """All settings, grouped as in config.yaml."""
 
     study: Study
-    surcharge: Surcharge
     dual_pricing: DualPricing
     card_minimum: CardMinimum
     card_use: CardUse
@@ -85,7 +77,6 @@ def load_settings(path: Path = ROOT / "config.yaml") -> Settings:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     settings = Settings(
         study=Study(**raw["study"]),
-        surcharge=Surcharge(**raw["surcharge"]),
         dual_pricing=DualPricing(**raw["dual_pricing"]),
         card_minimum=CardMinimum(**raw["card_minimum"]),
         card_use=CardUse(**raw["card_use"]),

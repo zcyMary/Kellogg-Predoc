@@ -4,8 +4,8 @@ import pandas as pd
 
 from . import discount_audit, surcharge_audit
 from .common import start_dates
-from .config import DAY1, SETTINGS
-from .paths import BUILD, TABLES
+from .config import DAY1
+from .paths import BUILD
 
 FLAT = "service fee [0-9]|wellness fee|kitchen appreciation fee"
 OTHER = "^tax$|^sales tax$|^tip$|^service charge"
@@ -72,30 +72,6 @@ def add_amounts(orders: pd.DataFrame, lines: pd.DataFrame) -> pd.DataFrame:
     return orders
 
 
-def check_network_rules(card: pd.DataFrame) -> None:
-    """Count surcharging merchants that may exceed card-network limits."""
-    charged = card[card["surcharge"] > 0]
-    rate = charged["surcharge"] / charged["item"] * 100
-    rate = rate.groupby(charged["merchant_id"]).median().round(1)
-    debit = charged[charged["funding"].isin(["debit", "prepaid"])]
-    on_debit = rate.index.isin(debit["merchant_id"])
-    limit = SETTINGS.surcharge.rate_limit
-    above = rate > limit
-    rules = pd.Series(
-        {
-            "Surcharging merchants": len(rate),
-            "Charge debit or prepaid cards": on_debit.sum(),
-            f"Median rate above {limit:g}%": above.sum(),
-            "Both": (on_debit & above).sum(),
-            "Either": (on_debit | above).sum(),
-        },
-        name="merchants",
-    )
-    rules.to_csv(TABLES / "surcharge_rules.csv", index_label="group")
-    print(rules.to_string())
-    print("surcharge rates:", rate.value_counts().sort_index().to_dict())
-
-
 def main() -> pd.DataFrame:
     """Date surcharges and cash discounts, and return the eligible orders."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
@@ -142,7 +118,6 @@ def main() -> pd.DataFrame:
         raise ValueError("Surcharge audit disagrees with the adoption list.")
     if not discount.equals(cash_dates):
         raise ValueError("Discount audit disagrees with adoption dates.")
-    check_network_rules(card)
 
     starts = pd.concat(
         [

@@ -14,14 +14,22 @@
 {\large\bfseries What do merchants do about card fees?}\par
 Evidence from 1,000 food and drink merchants, April--September 2025
 
-By September 30, an estimated 12.3\% of merchants charged higher item prices for cards, 10.1\% set a card minimum, 6.3\% added a card surcharge and 6.2\% gave a cash discount. Together, 32.9\% used at least one practice, up from 22.8\% on April 1. All four grew. New adoption ran at 21 to 26 merchants a month from May through August, with no single month standing out. After adoption, the share of orders involving a card fell by 5 to 10 percentage points relative to other merchants, though the data cannot show how much the practices caused. The most urgent finding for the processor concerns surcharges: 48 of the 63 surcharging merchants charge debit or prepaid cards, charge more than 3\%, or both, which card-network rules restrict.
+\textbf{How common?} By September 30, an estimated 12.3\% of merchants charged higher item prices for cards, 10.1\% set a card minimum, 6.3\% added a card surcharge and 6.2\% gave a cash discount. Together, 32.9\% used at least one practice.
+
+\textbf{More common?} Yes. All four practices grew, and the share using any of them rose from 22.8\% on April 1. New adoption ran at 21 to 26 merchants a month from May through August, with no single month standing out.
+
+\textbf{What else should the processor know?} I asked whether customers pay by card less after a merchant adopts, because the processor earns its fee on card payments. The share of orders involving a card fell by 5 to 10 percentage points relative to other merchants, though the data cannot show how much the practices caused.
+
+\textbf{How I got there.} Each practice leaves a different trace. Surcharges and discounts are printed on receipts, dual pricing appears as a price gap on the same item, and a minimum appears as a jump in card use at a round amount. I looked for each trace and estimated when it first appeared at each merchant. Those start dates answer all three questions. Counting them gives prevalence, placing them in time shows growth, and comparing the weeks on either side shows how card use changed.
 
 \topic{1. How common is each practice?}
+About a third of merchants used at least one practice by September 30, and dual pricing was the most common (Table 1).
+
 \textbf{Linking the files.} I combined split payments by order and summed receipt lines. After standardizing order IDs, all 1,349,612 matched orders agreed to the cent. Shifting the IDs by one produced slightly more matches, but only 408 agreed. I kept 141,622 paid orders without receipts for the payment analysis and dropped 41,174 receipts without payments. In 15 directory conflicts I kept the specific industry code over the general one. Twenty merchants have no code but stay in the denominator.
 
 \textbf{Surcharges and cash discounts} appear on receipts. Sixteen fee labels appeared on card orders and never on cash orders. Generic service fees appeared on both, so I excluded them. I kept ``convenience fees'' because none of the eight merchants using them charged cash customers. Dropping them would lower the count from 63 to 55. Of the 63 merchants, 33 charged only credit cards and 30 charged credit, debit and prepaid cards. None charged exactly two types.
 
-For discounts, I required a negative line on cash orders that never appeared on card orders (Table 7). This removed Loyalty Reward, which appeared on 21,200 card orders. At the 62 merchants that remained, none of 40,008 card orders after the first discount showed one. Including split payments changed one start date and no counts.
+For discounts, I required a negative line on cash orders that never appeared on card orders (Table 6). This removed Loyalty Reward, which appeared on 21,200 card orders. At the 62 merchants that remained, none of 40,008 card orders after the first discount showed one. Including split payments changed one start date and no counts.
 
 \textbf{Dual pricing} does not appear on receipts. I compared unit prices for the same item at the same merchant, card against cash, adjusting for weekday, hour and week. A higher card bill alone could just mean a larger basket. I dropped prices more than about 10\% from the item's median, which are more likely promotions than card pricing. I compared no gap, a constant gap and a gap that changes once, and required four standard errors. The change matters: at M1135 the gap over six months is only 2.5 standard errors, but 5.8 from late June onward. The median card premium is 2.9\%, close to a typical card fee. No merchant with a surcharge or cash discount was also flagged, which suggests that the test does not pick up other practices. Forty-seven merchants had too few cash or card lines to test.
 
@@ -33,8 +41,6 @@ I also first dropped merchants whose price gap weakened late in the sample. That
 
 \textbf{How confident am I?} Highest for surcharges and cash discounts, which are printed on receipts. Moderate for dual pricing, where a consistent price gap is strong evidence but similar descriptions may hide different products. Lowest for minimums. Card use also rises with order size, and after allowing for this, four of the 101 minimums look weak. In the other direction, relaxing the cutoff to 3.5 standard errors would add 31, and minimums at other amounts are missed. My standard errors also treat orders and receipt lines as independent, although lines on one receipt move together. The true uncertainty is therefore somewhat larger than they suggest, and cutoffs of four and five leave some room for this.
 
-\textbf{Many surcharges appear to break network rules.} Visa and Mastercard bar surcharges on debit and prepaid cards. They cap credit surcharges at the merchant's cost or a ceiling of 3\% for Visa and 4\% for Mastercard, whichever is lower.\footnote{Mastercard, \emph{Merchant Surcharge Rules}, mastercard.com; Visa, \emph{U.S.\ Merchant Surcharge Q and A}.} Thirty merchants surcharge debit and prepaid cards. Thirty-three charge more than 3\%, and 15 do both (Table 4). The files do not show the card brand, so a rate above 3\% is a possible violation, not a proven one. I would contact these 48 merchants first.
-
 \textbf{Practices differ by type of merchant.} Dual pricing is most common at bars (32.0\%), and minimums at fast food (15.0\%), where orders are small (Table 3). The sample has only 50 bars.
 
 \topic{2. Did the practices become more common? When?}
@@ -44,10 +50,10 @@ Yes. Dual pricing gained 4.1 percentage points, minimums 2.5, surcharges 2.3 and
 
 \textbf{Do not read September as a slowdown.} Only two merchants first adopted in September, but late starts leave few weeks of evidence and my weekly search stops at September 16.
 
-\textbf{Did merchants stop?} Figure 1 assumes that they do not. Weekly receipts support this for surcharges and discounts: the only two apparent exits were weeks with debit purchases alone at credit-only merchants, and the fee returned the next week. For dual pricing and minimums, weekly tests cover only 22.1\% and 12.6\% of merchant-weeks (Table 6), so exits could go unseen. At M1078 the price test passed, failed and passed again in three consecutive weeks, which looks like noise rather than a policy change. I would read the September dual-pricing and minimum shares as the share that has adopted, not as proof that every merchant still uses the practice.
+\textbf{Did merchants stop?} Figure 1 assumes that they do not. Weekly receipts support this for surcharges and discounts: the only two apparent exits were weeks with debit purchases alone at credit-only merchants, and the fee returned the next week. For dual pricing and minimums, weekly tests cover only 22.1\% and 12.6\% of merchant-weeks (Table 5), so exits could go unseen. At M1078 the price test passed, failed and passed again in three consecutive weeks, which looks like noise rather than a policy change. I would read the September dual-pricing and minimum shares as the share that has adopted, not as proof that every merchant still uses the practice.
 
 \topic{3. How did card use change after adoption?}
-\textbf{Card use falls after adoption.} Relative to merchants with no detected practice, the share of orders involving a card fell by 4.7 percentage points after surcharges, 6.6 after dual pricing, 7.9 after cash discounts and 9.7 after minimums (Table 5). Merchants using any practice by September 30 handled 26.8\% of September card dollars. This measures exposure, not lost revenue.
+\textbf{Card use falls after adoption.} Relative to merchants with no detected practice, the share of orders involving a card fell by 4.7 percentage points after surcharges, 6.6 after dual pricing, 7.9 after cash discounts and 9.7 after minimums (Table 4). Merchants using any practice by September 30 handled 26.8\% of September card dollars. This measures exposure, not lost revenue.
 
 \textbf{Comparing like dates.} I used each practice's own start, including second practices. I counted any card payment, including split payments, because the processor handles the card portion. I compared up to eight weeks before with seven after, left out the week of adoption and required 30 orders on each side. From each adopter's change I subtracted the change over the same weeks at the 671 merchants with no detected practice, which removes common calendar movements. I then averaged across adopters, giving each merchant equal weight.
 
@@ -56,7 +62,7 @@ Yes. Dual pricing gained 4.1 percentage points, minimums 2.5, surcharges 2.3 and
 \textbf{Did customers switch or leave?} A lower card share alone cannot say. I therefore compared orders, sales and card dollars over the same windows. I found no clear change, but standard errors of 5 to 8 percent mean that a moderate loss could be hidden.
 
 \topic{What I would investigate next}
-First, I would match the 48 flagged merchants to card brands and their actual processing costs, because the compliance risk is immediate and the processor should already hold both. Second, I would check a sample of estimated minimums and dual prices against merchant settings or by phone, because these two practices carry most of the uncertainty. Verified dates would also sharpen the comparison in Section 3. Third, I would extend the data past September, to learn whether adoption slowed, whether merchants reversed course and whether card dollars eventually fell.
+First, I would check a sample of estimated minimums and dual prices against merchant settings or by phone, because these two practices carry most of the uncertainty. Verified dates would also sharpen the comparison in Section 3. Second, I would extend the data past September, to learn whether adoption slowed, whether merchants reversed course and whether card dollars eventually fell.
 
 \newpage
 \singlespacing
@@ -82,14 +88,9 @@ Type & Dual pricing & Minimum & Surcharge & Discount & Any\\\midrule
 Bakeries&18.0\%&13.1\%&6.6\%&3.3\%&41.0\%\\
 Bars&32.0\%&0.0\%&8.0\%&0.0\%&40.0\%\\
 Fast food&11.6\%&15.0\%&4.1\%&7.9\%&35.0\%\\
-Restaurants&10.0\%&4.7\%&9.1\%&5.0\%&28.3\%\\\bottomrule\end{tabular*}\par\bigskip
-\textbf{Table 4. Surcharging merchants and network limits}\par
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}\toprule
-All surcharging & Debit or prepaid & Above 3\% & Both & Either\\\midrule
-63&30&33&15&48\\\bottomrule\end{tabular*}\par
-\smallskip{\small Rates are merchant medians, as a share of the merchandise subtotal.}
+Restaurants&10.0\%&4.7\%&9.1\%&5.0\%&28.3\%\\\bottomrule\end{tabular*}\par
 \newpage
-\textbf{Table 5. Changes around adoption, relative to merchants with no detected practice}\par
+\textbf{Table 4. Changes around adoption, relative to merchants with no detected practice}\par
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
 & & \multicolumn{2}{c}{Card share of orders (pp)} & \multicolumn{2}{c}{Volume (log points $\times$ 100)}\\\cmidrule(lr){3-4}\cmidrule(l){5-6}
 Practice & Starts & Before adoption & After adoption & Sales & Card dollars\\\midrule
@@ -98,7 +99,7 @@ Card minimum&25&\negnum{1.6} (0.8)&\negnum{9.7} (1.3)&11.4 (6.5)&9.0 (6.7)\\
 Card surcharge&23&\negnum{0.1} (1.2)&\negnum{4.7} (1.3)&4.0 (5.6)&1.3 (6.0)\\
 Cash discount&22&0.3 (1.2)&\negnum{7.9} (1.3)&4.9 (7.5)&\negnum{6.0} (7.9)\\\bottomrule\end{tabular*}\par
 \smallskip{\small Standard errors in parentheses. ``Before'' compares the last four weeks before adoption with the four before those. ``After'' compares up to seven weeks after with up to eight before, omitting the adoption week. Merchants weigh equally. Standard errors omit uncertainty in classification and timing.}\par\bigskip
-\textbf{Table 6. Weekly tests of each practice, 26 full weeks}\par
+\textbf{Table 5. Weekly tests of each practice, 26 full weeks}\par
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
 Practice & Detected & No signal & Unknown & Coverage & 1 to 0\\\midrule
 Card surcharge & 1,336 & 24,660 & 4 & 99.98\% & 2\\
@@ -107,7 +108,7 @@ Dual pricing & 173 & 5,583 & 20,244 & 22.1\% & 66\\
 Card minimum & 23 & 3,244 & 22,733 & 12.6\% & 10\\\bottomrule
 \end{tabular*}\par
 \smallskip{\small Merchant-weeks, using only that week's transactions. ``1 to 0'' counts a positive test followed by a negative one the next week. For dual pricing and minimums these mostly reflect imprecise weekly tests, not confirmed exits.}\par\bigskip
-\textbf{Table 7. Orders showing each discount, by payment type}\par
+\textbf{Table 6. Orders showing each discount, by payment type}\par
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
 Receipt label & Cash & Credit & Debit & Prepaid & Split\\\midrule
 Cash Discount & 7,315 & 0 & 0 & 0 & 393\\

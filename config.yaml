@@ -8,10 +8,6 @@ study:
   first_break: 2
   last_break: 24
 
-surcharge:
-  # Lowest network ceiling on credit surcharges, in percent.
-  rate_limit: 3
-
 dual_pricing:
   # Standard errors that a card premium must reach.
   cutoff: 4

@@ -1,4 +1,4 @@
-"""Repeat each test within single weeks, for memo Table 6."""
+"""Repeat each test within single weeks, for memo Table 5."""
 
 import numpy as np
 import pandas as pd
