@@ -35,10 +35,6 @@ python -m pip install -r requirements.txt
 python run_all.py
 ```
 
-### Change a setting
-
-Cutoffs, sample dates and comparison windows are in [config.yaml](config.yaml), with a comment for each. `src/card_fees/config.py` reads the file and stops the run if a setting is missing, misspelled or out of range. The memo is not regenerated, so its numbers match the settings supplied here.
-
 ## 2. Read the results
 
 `run_all.py` writes everything to `results/`. The table follows the order of the analysis and shows where each file is used in the memo. Files in `build/` are intermediate evidence. They are created on your computer and are not stored on GitHub.
