@@ -2,8 +2,6 @@
 
 This project links payments, receipt lines and merchant categories from April through September 2025. It estimates when merchants adopted four payment practices and measures changes in card use. The full run takes about one minute.
 
-Read the [research memo](memo/main.pdf) or its [LaTeX source](memo/main.tex).
-
 ## 1. Set up the project
 
 Copy the original `data/` directory from the [exercise files](https://github.com/luluywang/predoc-card-fees-data) next to `run_all.py`. Keep `payments.csv.gz`, `line_items.csv.gz` and `merchants.csv` as supplied. A complete set in `data/raw/` takes precedence.
@@ -100,7 +98,3 @@ tests/               Tests of the main rules
 memo/                Research memo
 results/             Tables and figures
 ```
-
-## Author
-
-Chengyi Zhou (GitHub: [zcyMary](https://github.com/zcyMary))
