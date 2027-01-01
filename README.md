@@ -108,6 +108,5 @@ src/card_fees/
   plotting.py        Draws the three figures
 notebook/            Data exploration and linkage
 tests/               Tests of the main rules
-memo/                Research memo
 results/             Tables and figures
 ```
