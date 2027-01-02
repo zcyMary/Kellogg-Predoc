@@ -82,7 +82,11 @@ def check_orders(orders: pd.DataFrame) -> pd.Series:
     check["card_with_discount"] = (
         after[after.discount.ne(0)].groupby("merchant_id").size()
     )
-    check.fillna(0).to_csv(BUILD / "discount_card_check.csv")
+    check = check.fillna(0).astype(
+        {"card_orders": int, "card_with_discount": int}
+    )
+    check.to_csv(BUILD / "discount_card_check.csv")
+    print("card orders after the first discount:", check["card_orders"].sum())
 
     # The first rule is the one used. The others show that it hardly matters.
     results = []

@@ -1,5 +1,5 @@
-mcc,Dual pricing,Card minimum,Card surcharge,Cash discount,Any practice
-Bakeries,18.0,13.1,6.6,3.3,41.0
-Bars,32.0,0.0,8.0,0.0,40.0
-Fast food,11.6,15.0,4.1,7.9,35.0
-Restaurants,10.0,4.7,9.1,5.0,28.3
+mcc,Merchants,Dual pricing,Card minimum,Card surcharge,Cash discount,Any practice
+Bakeries,61,18.0,13.1,6.6,3.3,41.0
+Bars,50,32.0,0.0,8.0,0.0,40.0
+Fast food,508,11.6,15.0,4.1,7.9,35.0
+Restaurants,361,10.0,4.7,9.1,5.0,28.3

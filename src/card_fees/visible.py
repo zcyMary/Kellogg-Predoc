@@ -12,7 +12,7 @@ from .paths import BUILD
 
 # Fees that every customer pays, so they say nothing about cards.
 FLAT = "service fee [0-9]|wellness fee|kitchen appreciation fee"
-# Lines that are neither products nor fees.
+# Taxes, tips and service charges, which are not products.
 OTHER = "^tax$|^sales tax$|^tip$|^service charge"
 
 
@@ -94,9 +94,12 @@ def main() -> pd.DataFrame:
     )
     surcharge = funding["any_start"].dropna()
     sensitivity = surcharge_audit.sensitivity(
-        lines, pattern, card, cash, merchant_count
+        lines, pattern, card, merchant_count
     )
     print(sensitivity.to_string(index=False))
+    surcharge_audit.convenience_check(
+        lines[pattern == "convenience fee"], card, cash
+    )
 
     # Evidence for each fee. Flat fees are only shown for comparison.
     save_evidence(card, "surcharge")

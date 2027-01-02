@@ -103,7 +103,6 @@ def sensitivity(
     lines: pd.DataFrame,
     pattern: pd.Series,
     card: pd.DataFrame,
-    cash: pd.DataFrame,
     merchant_count: int,
 ) -> pd.DataFrame:
     """Count surcharging merchants with and without convenience fees."""
@@ -123,11 +122,17 @@ def sensitivity(
         rows, columns=["rule", "merchants", "denominator", "percent"]
     )
     result.to_csv(BUILD / "surcharge_sensitivity.csv", index=False)
+    return result
 
-    # A convenience fee charged to cash customers would not be a card surcharge.
-    convenience = (
-        lines[pattern.eq("convenience fee")].groupby("order_id").amount.sum()
-    )
+
+def convenience_check(
+    fee_lines: pd.DataFrame, card: pd.DataFrame, cash: pd.DataFrame
+) -> None:
+    """Check whether convenience fees are also charged to cash customers.
+
+    A fee that cash customers pay too would not be a card surcharge.
+    """
+    convenience = fee_lines.groupby("order_id").amount.sum()
     first = (
         card[card.order_id.map(convenience).fillna(0).ne(0)]
         .groupby("merchant_id")
@@ -143,7 +148,6 @@ def sensitivity(
         charged.groupby("merchant_id").size().reindex(first.index, fill_value=0)
     )
     check.to_csv(BUILD / "convenience_check.csv")
-    return result
 
 
 def funding_check(card: pd.DataFrame) -> pd.DataFrame:

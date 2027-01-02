@@ -56,6 +56,14 @@ def new_by_month(starts: pd.DataFrame) -> pd.DataFrame:
     return months.set_axis(months.index.astype(int)).rename_axis("month")
 
 
+def by_type(has_practice: pd.DataFrame, industry: pd.Series) -> pd.DataFrame:
+    """Percentage of merchants using each practice, by type of merchant."""
+    groups = has_practice.groupby(industry)
+    table = (100 * groups.mean()).round(1)
+    table.insert(0, "Merchants", groups.size())
+    return table
+
+
 def new_by_week(starts: pd.DataFrame) -> pd.DataFrame:
     """Count new starts in each week, numbered from 0 on the first day."""
     weeks = starts[starts > DAY1].apply(lambda s: (s - DAY1).dt.days // 7)
@@ -145,7 +153,7 @@ def main() -> None:
     tables = {
         "summary": count_merchants(starts),
         "new_by_month": new_by_month(starts),
-        "by_type": (100 * has_practice.groupby(industry).mean()).round(1),
+        "by_type": by_type(has_practice, industry),
         "new_by_week": new_by_week(starts),
         "daily_shares": daily_shares(starts),
     }

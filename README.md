@@ -72,7 +72,7 @@ python run_all.py
 | `tables/summary.csv` | Merchants using each practice on April 1 and September 30 | Table 1 |
 | `tables/new_by_month.csv`, `figures/starts.png` | New starts by month | Table 2, Figure 2 |
 | `tables/new_by_week.csv` | New starts by week | Section 2 |
-| `tables/by_type.csv` | Share of merchants using each practice, by merchant type | Table 3 |
+| `tables/by_type.csv` | Number of merchants of each type, and the share using each practice | Table 3 |
 | `tables/daily_shares.csv`, `figures/prevalence.png` | Share of merchants using each practice on each day | Figure 1 |
 | `figures/surcharge_example.png` | Card orders at one merchant before and after its first surcharge | |
 | **Did merchants stop?** | | |
