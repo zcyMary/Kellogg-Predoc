@@ -147,7 +147,7 @@ def main() -> None:
         BUILD / "starts_dual.csv"
     )
 
-    printed = pd.read_csv(BUILD / "starts_receipts.csv")["merchant_id"]
+    printed = pd.read_csv(BUILD / "starts_visible.csv")["merchant_id"]
     print("merchants tested for dual pricing:", len(results))
     print("median premium (%):", round(dual["premium"].median() * 100, 2))
     print("premium faded but still counted:", list(results.index[faded]))

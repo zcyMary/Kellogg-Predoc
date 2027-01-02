@@ -24,7 +24,7 @@ TYPES = {
 def load_starts(merchants: pd.Index) -> pd.DataFrame:
     """Return one row per merchant and one start date per practice."""
     files = [
-        BUILD / f"starts_{name}.csv" for name in ["dual", "minimum", "receipts"]
+        BUILD / f"starts_{name}.csv" for name in ["dual", "minimum", "visible"]
     ]
     starts = pd.concat([pd.read_csv(f, parse_dates=["start"]) for f in files])
     table = starts.pivot(

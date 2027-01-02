@@ -17,12 +17,11 @@ def run_analysis() -> None:
     from card_fees import (
         card_minimum,
         dual_pricing,
-        evidence,
         linkage,
         plotting,
-        receipts,
         robustness,
         summary,
+        visible,
         weekly,
     )
 
@@ -30,7 +29,7 @@ def run_analysis() -> None:
     linkage.main()
 
     # Question 1: which merchants use each practice, and since when?
-    eligible = receipts.main()  # card surcharges and cash discounts
+    eligible = visible.main()  # card surcharges and cash discounts
     dual_pricing.main()
     card_minimum.main()
 
@@ -41,8 +40,6 @@ def run_analysis() -> None:
     weekly.main(eligible)
     robustness.main()
 
-    # Extra tables for checking the receipt rules by hand, and the charts.
-    evidence.main()
     plotting.main(eligible)
 
 

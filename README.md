@@ -45,23 +45,19 @@ python run_all.py
 | `tables/linkage.csv` | Matched orders, unmatched payments and receipts, and the shifted-ID check | Section 1 |
 | `build/orders.parquet` | One row per paid order, with its receipt total and industry code | |
 | `build/lines.parquet` | One row per receipt line | |
-| **Surcharges and cash discounts** | | |
-| `tables/receipt_checks.csv` | Number of labels, merchants and orders behind each rule | Section 1 |
-| `tables/discount_labels.csv` | Orders showing each discount label, by payment type | Table 6 |
-| `build/labels.csv` | Every receipt description, its type and the orders that show it, by payment type | Section 1 |
-| `build/surcharges.csv` | Each surcharging merchant's start date and orders with the fee, by type of card | |
-| `build/items.parquet` | Receipt lines for products only | |
-| **Evidence for the surcharge rule** | | |
-| `build/description_audit.csv`, `build/fee_candidates.csv` | Every receipt description, and those that could be fees | |
+| `build/items.parquet` | Receipt lines for products only, without fees, discounts, taxes and tips | |
+| **Card surcharges** | | |
+| `build/description_audit.csv` | Every receipt description, counted by payment type | Section 1 |
+| `build/fee_candidates.csv` | The descriptions that could be fees | Section 1 |
 | `build/surcharge_patterns.csv` | The six kinds of surcharge label, counted by payment type | |
 | `build/surcharge_review.csv` | Other descriptions that never appear on cash orders | |
-| `build/surcharge_funding.csv`, `build/surcharge_combinations.csv` | Surcharges on credit, debit and prepaid cards, by merchant and in total | |
-| `build/surcharge_sensitivity.csv`, `build/convenience_check.csv` | Counts with and without convenience fees, and the check on cash orders | |
+| `build/surcharge_funding.csv`, `build/surcharge_combinations.csv` | Surcharges on credit, debit and prepaid cards, by merchant and in total | Section 1 |
+| `build/surcharge_sensitivity.csv`, `build/convenience_check.csv` | Counts with and without convenience fees, and the check on cash orders | Section 1 |
 | `build/surcharge_evidence.csv`, `build/flat_evidence.csv` | First use and later use of surcharges, and of fees charged to everyone | |
-| **Evidence for the discount rule** | | |
-| `build/discount_candidates.csv`, `build/discount_patterns.csv` | The decision for every description, and the labels selected | |
+| **Cash discounts** | | |
+| `build/discount_candidates.csv`, `build/discount_patterns.csv` | The decision for every description, and the labels selected | Table 6 |
 | `build/discount_review.csv` | Negative or cash-only descriptions that were not selected | |
-| `build/discount_card_check.csv`, `build/discount_sensitivity.csv` | Card orders after the first discount, and counts under three rules | |
+| `build/discount_card_check.csv`, `build/discount_sensitivity.csv` | Card orders after the first discount, and counts under three rules | Section 1 |
 | `build/discount_evidence.csv` | First use and later use of each merchant's discount | |
 | **Dual pricing** | | |
 | `build/dual_evidence.csv` | Card premium, test statistics and start date of each tested merchant | Section 1 |
@@ -71,7 +67,7 @@ python run_all.py
 | `build/minimum_evidence.csv` | Largest jump in card use of each tested merchant | Section 1 |
 | `build/minimum_size.csv` | Whether the jump remains after controlling for order size | |
 | **Adoption** | | |
-| `build/starts_receipts.csv`, `build/starts_dual.csv`, `build/starts_minimum.csv` | Start dates by practice | |
+| `build/starts_visible.csv`, `build/starts_dual.csv`, `build/starts_minimum.csv` | Start dates by practice | |
 | `build/starts_all.csv` | Start dates of every practice for all 1,000 merchants | Source of Tables 1 to 4 |
 | `tables/summary.csv` | Merchants using each practice on April 1 and September 30 | Table 1 |
 | `tables/new_by_month.csv`, `figures/starts.png` | New starts by month | Table 2, Figure 2 |
@@ -102,8 +98,9 @@ src/card_fees/
   data.py            Reads the three raw files
   eda.py             Summary tables shown in the notebook
   linkage.py         Links payments, receipts and merchant categories
-  receipts.py        Finds and dates surcharges and cash discounts
-  evidence.py        Extra tables for checking the receipt rules by hand
+  surcharge_audit.py Finds and tests surcharge labels
+  discount_audit.py  Finds and tests cash-discount labels
+  visible.py         Dates surcharges and cash discounts
   dual_pricing.py    Finds and dates dual pricing
   card_minimum.py    Finds and dates card minimums
   summary.py         Adoption tables and changes in card use
