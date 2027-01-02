@@ -6,7 +6,7 @@ This project links payments, receipt lines and merchant categories from April th
 
 ## 1. Set up the project
 
-The three raw files are included in `data/raw/`, so there is nothing to download. They are unchanged copies of the [exercise files](https://github.com/luluywang/predoc-card-fees-data).
+The first run downloads the three [exercise files](https://github.com/luluywang/predoc-card-fees-data) (about 50 MB) to `data/raw/`. If you already have them, copy them to that folder and nothing is downloaded.
 
 ### Set up and run the project with Pixi
 
@@ -90,12 +90,12 @@ The median card premium and the share of September card dollars are printed whil
 ```text
 run_all.py           Runs every step in order
 config.yaml          Cutoffs, dates and windows
-data/raw/            The three original files
+data/raw/            The three original files, downloaded on the first run
 src/card_fees/
   config.py          Reads config.yaml
   paths.py           Folder locations
   common.py          Rules shared by several steps
-  data.py            Reads the three raw files
+  data.py            Downloads and reads the three raw files
   eda.py             Summary tables shown in the notebook
   linkage.py         Links payments, receipts and merchant categories
   surcharge_audit.py Finds and tests surcharge labels
