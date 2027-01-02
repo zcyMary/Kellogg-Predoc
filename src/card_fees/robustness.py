@@ -1,4 +1,10 @@
-"""Check the card-minimum rule and the card-use comparison."""
+"""Check the card-minimum rule and the card-use comparison.
+
+Card minimums: how many merchants pass by chance, with other amounts, with the
+bill before tip and tax, and once card use may rise with order size.
+Card use: trends before adoption, changes in orders and sales, and other
+window lengths.
+"""
 
 import numpy as np
 import pandas as pd

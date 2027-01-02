@@ -1,8 +1,10 @@
 """Find and date the practices printed on receipts.
 
-Every receipt description is counted by payment type. Surcharges are chosen by
-name, and the counts confirm that none appears on a cash order. Cash discounts
-are negative lines that appear on cash orders and never on card orders.
+1. Count every receipt description by payment type.
+2. Choose surcharges by name. The counts confirm that none is on a cash order.
+3. Choose cash discounts from the counts: negative lines that appear on cash
+   orders and never on card orders.
+4. Date each practice by the first day that its line appears.
 """
 
 import pandas as pd

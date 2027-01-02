@@ -1,4 +1,8 @@
-"""Repeat each test within single weeks, to see whether practices stop."""
+"""Repeat each test within single weeks, to see whether practices stop.
+
+Each merchant and week is marked yes, no, or unknown when there are too few
+orders to test. A yes followed by a no is an apparent exit.
+"""
 
 import pandas as pd
 

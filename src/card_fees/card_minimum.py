@@ -1,4 +1,12 @@
-"""Find card minimums from jumps in card use at round purchase amounts."""
+"""Find card minimums from jumps in card use at round purchase amounts.
+
+1. At $5, $10, $15, $20 and $25, compare the share of orders paid by card just
+   below and just above the amount.
+2. Repeat this on the weeks after each possible start, because a minimum that
+   begins midway is diluted in the full period.
+3. Keep merchants whose largest jump is at least five standard errors.
+4. Date the start by the week that best fits the orders below the amount.
+"""
 
 import numpy as np
 import pandas as pd
@@ -22,10 +30,12 @@ def scan(orders: pd.DataFrame, amount: int) -> pd.DataFrame:
     counts = x.groupby(["merchant_id", side, "week"])["by_card"].agg(
         ["sum", "size"]
     )
+    # One row per merchant and side, one column per week.
     by_week = counts.unstack("week", fill_value=0).reindex(
         columns=pd.MultiIndex.from_product([["sum", "size"], WEEKS]),
         fill_value=0,
     )
+    # Week 0 is the full period. The others start at each possible break.
     tables = []
     for first_week in [0, *BREAKS]:
         kept = [w for w in WEEKS if w >= first_week]
@@ -96,7 +106,9 @@ def find_start(orders: pd.DataFrame, amount: int) -> pd.Timestamp:
     penalty = np.log(len(x))
     above, below = x[x["paid"] >= amount], x[x["paid"] < amount]
     fit = log_likelihood(above["by_card"]) + log_likelihood(below["by_card"])
+    # Story 1: small orders always had their own card share.
     start, best = DAY1, -2 * fit + 2 * penalty
+    # Story 2: small orders were like larger ones until this week.
     for week in BREAKS:
         early, late = below[below["week"] < week], below[below["week"] >= week]
         if min(len(early), len(late)) < RULES.min_orders:

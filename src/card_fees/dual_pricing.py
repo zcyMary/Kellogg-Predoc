@@ -1,4 +1,12 @@
-"""Find merchants that charge more for the same item when paid by card."""
+"""Find merchants that charge more for the same item when paid by card.
+
+1. Compare the unit price of each item with that item's average price at the
+   same merchant.
+2. Remove differences explained by weekday, hour and week.
+3. Measure how much more card customers pay. Compare no premium, a constant
+   premium, and a premium that changes in some week.
+4. Keep merchants whose premium is at least four standard errors above zero.
+"""
 
 import numpy as np
 import pandas as pd
@@ -45,6 +53,7 @@ def find_dual(x: pd.DataFrame) -> dict:
     extra premium adds a penalty of log(n).
     """
     n, card, week = len(x), x["card"].to_numpy(), x["week"].to_numpy()
+    # Weeks with enough card lines on both sides to test for a change.
     weeks = [
         w
         for w in BREAKS
@@ -57,6 +66,8 @@ def find_dual(x: pd.DataFrame) -> dict:
         x, np.column_stack([x["price"], card] + before + after)
     )
     price = clean[:, 0]
+
+    # Story 1: the same premium in every week.
     b, t, sse = regress(price, clean[:, [1]], df)
     result = {
         "premium": b[0],
@@ -66,10 +77,14 @@ def find_dual(x: pd.DataFrame) -> dict:
         "cash_after": np.nan,
         "start": DAY1,
     }
+
+    # Story 2: no premium at all.
     never = n * np.log((price**2).sum() / n)
     best = n * np.log(sse / n) + np.log(n)
     if never < best:
         best, result["t"] = never, 0
+
+    # Story 3: the premium changes in week w.
     for i, w in enumerate(weeks):
         b2, t2, sse2 = regress(price, clean[:, [2 + i, 2 + len(weeks) + i]], df)
         score = n * np.log(sse2 / n) + 2 * np.log(n)

@@ -1,4 +1,10 @@
-"""Summarise when merchants adopt each practice and how card use changes."""
+"""Summarise when merchants adopt each practice and how card use changes.
+
+1. Combine the start dates of the four practices, with one row per merchant.
+2. Count merchants by day, week, month and type.
+3. Compare each new user's card share before and after its start, and subtract
+   the change at merchants with no practice.
+"""
 
 import numpy as np
 import pandas as pd

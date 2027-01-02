@@ -25,13 +25,21 @@ def run_analysis() -> None:
         weekly,
     )
 
+    # Link payments, receipts and merchant codes into one row per order.
     linkage.main()
-    eligible = receipts.main()
+
+    # Question 1: which merchants use each practice, and since when?
+    eligible = receipts.main()  # card surcharges and cash discounts
     dual_pricing.main()
     card_minimum.main()
+
+    # Questions 2 and 3: new starts over time, and card use after adoption.
     summary.main()
+
+    # Do merchants stop, and do the results depend on my choices?
     weekly.main(eligible)
     robustness.main()
+
     plotting.main(eligible)
 
 
