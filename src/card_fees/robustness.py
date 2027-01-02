@@ -18,7 +18,7 @@ from .summary import card_use_effect
 AMOUNTS = CARD_MINIMUM.amounts
 BAND = CARD_MINIMUM.band
 CUTOFF = CARD_MINIMUM.cutoff
-# The last weeks before a start, used to split earlier trends in two.
+# Weeks just before a start, and just after it, used for the trends.
 RECENT = 4
 
 
@@ -132,8 +132,9 @@ def merchant_response(
 ) -> dict[str, float]:
     """Compare one merchant with the pool of merchants without a practice.
 
-    `prior` is the change in card share before the start, in points. The
-    others are changes in weekly volume after the start, in log points.
+    `prior` is the change in card share before the start, and `first` the
+    change in the first weeks after it. Both are in points. The others are
+    changes in weekly volume after the start, in log points.
     """
     share = x["any_card"] / x["orders"]
     gap = 100 * (share - pool["any_card"] / pool["orders"])
@@ -144,6 +145,8 @@ def merchant_response(
     values = {}
     if early and late:
         values["prior"] = gap[late].mean() - gap[early].mean()
+    if late:
+        values["first"] = gap[after[:RECENT]].mean() - gap[late].mean()
     for name in ["orders", "card_dollars", "sales"]:
         own = x[name][after].mean() / x[name][before].mean()
         usual = pool[name][after].mean() / pool[name][before].mean()
@@ -169,7 +172,7 @@ def response(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
             ]
         )
         row = {"practice": practice, "merchants": len(values)}
-        for name in ["prior", "orders", "card_dollars", "sales"]:
+        for name in ["prior", "first", "orders", "card_dollars", "sales"]:
             v = values[name].dropna()
             row[name] = v.mean()
             row[name + "_se"] = v.std() / np.sqrt(len(v))
@@ -198,6 +201,7 @@ def main() -> None:
     size = size_check(orders, evidence, starts["Card minimum"])
     size.to_csv(BUILD / "minimum_size.csv")
     found = evidence[evidence["z"] >= CUTOFF]
+    chance = false_alarms(orders, evidence)
     near = evidence["z_any"].between(
         RULES.near_cutoff, CUTOFF, inclusive="left"
     )
@@ -205,9 +209,8 @@ def main() -> None:
         {
             "Found over the full period": (found["week"] == 0).sum(),
             "Found only after a break": (found["week"] > 0).sum(),
-            "Chance findings per shuffled sample": false_alarms(
-                orders, evidence
-            ).mean(),
+            "Chance findings per shuffled sample": chance.mean(),
+            "Largest number in a shuffled sample": chance.max(),
             "Weak once order size is controlled for": size["weak"].sum(),
             f"Added by a cutoff of {RULES.near_cutoff}": near.sum(),
             "Added by other whole-dollar amounts": other_amounts(

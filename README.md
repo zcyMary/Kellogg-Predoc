@@ -51,8 +51,21 @@ python run_all.py
 | `build/labels.csv` | Every receipt description, its type and the orders that show it, by payment type | Section 1 |
 | `build/surcharges.csv` | Each surcharging merchant's start date and orders with the fee, by type of card | |
 | `build/items.parquet` | Receipt lines for products only | |
+| **Evidence for the surcharge rule** | | |
+| `build/description_audit.csv`, `build/fee_candidates.csv` | Every receipt description, and those that could be fees | |
+| `build/surcharge_patterns.csv` | The six kinds of surcharge label, counted by payment type | |
+| `build/surcharge_review.csv` | Other descriptions that never appear on cash orders | |
+| `build/surcharge_funding.csv`, `build/surcharge_combinations.csv` | Surcharges on credit, debit and prepaid cards, by merchant and in total | |
+| `build/surcharge_sensitivity.csv`, `build/convenience_check.csv` | Counts with and without convenience fees, and the check on cash orders | |
+| `build/surcharge_evidence.csv`, `build/flat_evidence.csv` | First use and later use of surcharges, and of fees charged to everyone | |
+| **Evidence for the discount rule** | | |
+| `build/discount_candidates.csv`, `build/discount_patterns.csv` | The decision for every description, and the labels selected | |
+| `build/discount_review.csv` | Negative or cash-only descriptions that were not selected | |
+| `build/discount_card_check.csv`, `build/discount_sensitivity.csv` | Card orders after the first discount, and counts under three rules | |
+| `build/discount_evidence.csv` | First use and later use of each merchant's discount | |
 | **Dual pricing** | | |
 | `build/dual_evidence.csv` | Card premium, test statistics and start date of each tested merchant | Section 1 |
+| `build/dual_weaker_after_break.csv` | Merchants whose premium faded but are still counted | Section 2 |
 | **Card minimums** | | |
 | `tables/minimum_checks.csv` | Merchants found by each version of the test, chance findings and weak cases | Section 1 |
 | `build/minimum_evidence.csv` | Largest jump in card use of each tested merchant | Section 1 |
@@ -68,7 +81,7 @@ python run_all.py
 | `figures/surcharge_example.png` | Card orders at one merchant before and after its first surcharge | |
 | **Did merchants stop?** | | |
 | `tables/full_weeks.csv` | Results of the weekly tests, by practice | Table 5 |
-| `build/merchant_week.csv` | Results of the weekly tests, by merchant and week | |
+| `build/merchant_week.csv`, `build/weekly_summary.csv` | The same tests by merchant and week, and by practice and week | |
 | **Card use after adoption** | | |
 | `tables/effect.csv` | Change in the share of card orders after adoption | Table 4 |
 | `tables/response.csv` | Trend before adoption, and changes in orders, sales and card dollars | Table 4 |
@@ -90,6 +103,7 @@ src/card_fees/
   eda.py             Summary tables shown in the notebook
   linkage.py         Links payments, receipts and merchant categories
   receipts.py        Finds and dates surcharges and cash discounts
+  evidence.py        Extra tables for checking the receipt rules by hand
   dual_pricing.py    Finds and dates dual pricing
   card_minimum.py    Finds and dates card minimums
   summary.py         Adoption tables and changes in card use

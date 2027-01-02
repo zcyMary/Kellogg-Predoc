@@ -17,6 +17,7 @@ def run_analysis() -> None:
     from card_fees import (
         card_minimum,
         dual_pricing,
+        evidence,
         linkage,
         plotting,
         receipts,
@@ -40,6 +41,8 @@ def run_analysis() -> None:
     weekly.main(eligible)
     robustness.main()
 
+    # Extra tables for checking the receipt rules by hand, and the charts.
+    evidence.main()
     plotting.main(eligible)
 
 

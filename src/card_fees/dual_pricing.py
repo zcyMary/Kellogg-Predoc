@@ -141,6 +141,7 @@ def main() -> None:
     # A clear premium before a break also counts, even if it fades later.
     clear = results["t"] >= RULES.cutoff
     faded = (results["t_before"] >= RULES.cutoff) & ~clear
+    results[faded].to_csv(BUILD / "dual_weaker_after_break.csv")
     dual = results[clear | faded]
     dual[["start"]].assign(practice="Dual pricing").to_csv(
         BUILD / "starts_dual.csv"

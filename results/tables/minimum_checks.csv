@@ -2,6 +2,7 @@ check,merchants
 Found over the full period,90.0
 Found only after a break,11.0
 Chance findings per shuffled sample,0.85
+Largest number in a shuffled sample,3.0
 Weak once order size is controlled for,4.0
 Added by a cutoff of 3.5,51.0
 Added by other whole-dollar amounts,9.0
