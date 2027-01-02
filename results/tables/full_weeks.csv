@@ -1,5 +1,5 @@
-practice,yes,no,unknown,original_yes,original_yes_unknown,original_yes_weekly_no,weekly_yes_original_no,transitions_10,transitions_1NA,coverage_pct
-discount,1194,22525,2281,1306,112,0,0,0,41,91.22692307692307
-dual,173,5583,20244,2735,2063,499,0,66,29,22.138461538461538
-minimum,23,3244,22733,2295,1898,374,0,10,4,12.565384615384616
-surcharge,1336,24660,4,1338,0,2,0,2,0,99.98461538461538
+practice,yes,no,unknown,tested (%),exits
+Card surcharge,1336,24660,4,99.98461538461538,2
+Cash discount,1194,22525,2281,91.22692307692307,0
+Dual pricing,173,5610,20217,22.24230769230769,66
+Card minimum,23,3244,22733,12.565384615384614,10

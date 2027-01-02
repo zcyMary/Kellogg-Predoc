@@ -1,3 +1,5 @@
+"""Tests of the card-minimum and dual-pricing searches."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -22,8 +24,8 @@ class MinimumTests(unittest.TestCase):
         table = card_minimum.scan(orders, 10)
         full = table.loc[table.week.eq(0), "z"].iloc[0]
         best = card_minimum.strongest(table).loc["A"]
-        self.assertLess(full, card_minimum.CUTOFF)
-        self.assertGreaterEqual(best.z, card_minimum.CUTOFF)
+        self.assertLess(full, card_minimum.RULES.cutoff)
+        self.assertGreaterEqual(best.z, card_minimum.RULES.cutoff)
         self.assertEqual(best.week, 20)
         self.assertEqual(best.below, 0)
 

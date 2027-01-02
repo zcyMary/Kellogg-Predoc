@@ -4,13 +4,9 @@ import numpy as np
 import pandas as pd
 
 from .common import center_prices
-from .config import BREAKS, DAY1, SETTINGS
+from .config import BREAKS, DAY1
+from .config import DUAL_PRICING as RULES
 from .paths import BUILD
-
-RULES = SETTINGS.dual_pricing
-# The check for merchants that switched to a receipt fee has less data.
-SWITCH_MIN_LINES = 15
-SWITCH_CUTOFF = 3
 
 
 def remove_time(x: pd.DataFrame, columns: np.ndarray) -> tuple[np.ndarray, int]:
@@ -23,8 +19,10 @@ def remove_time(x: pd.DataFrame, columns: np.ndarray) -> tuple[np.ndarray, int]:
     return columns - time @ fit, len(x) - rank
 
 
-def regress(price: np.ndarray, X: np.ndarray, df: int) -> tuple:
-    """Regression of price on X. Returns coefficients, t-statistics and squared errors."""
+def regress(
+    price: np.ndarray, X: np.ndarray, df: int
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Regress price on X. Return coefficients, t-statistics and the SSE."""
     inverse = np.linalg.inv(X.T @ X)
     b = inverse @ X.T @ price
     sse = ((price - X @ b) ** 2).sum()
@@ -33,7 +31,7 @@ def regress(price: np.ndarray, X: np.ndarray, df: int) -> tuple:
 
 
 def premium(x: pd.DataFrame) -> tuple[float, float]:
-    """How much more card customers pay at one merchant, and the t-statistic."""
+    """Return how much more card customers pay, in logs, and its t-statistic."""
     clean, df = remove_time(x, x[["price", "card"]].to_numpy())
     b, t, _ = regress(clean[:, 0], clean[:, 1:], df)
     return b[0], t[0]
@@ -43,7 +41,8 @@ def find_dual(x: pd.DataFrame) -> dict:
     """Compare three stories for one merchant with the BIC.
 
     Card customers never pay more, always pay the same premium, or pay a
-    different premium from some week onward.
+    different premium from some week onward. The lowest score wins, and each
+    extra premium adds a penalty of log(n).
     """
     n, card, week = len(x), x["card"].to_numpy(), x["week"].to_numpy()
     weeks = [
@@ -76,6 +75,7 @@ def find_dual(x: pd.DataFrame) -> dict:
         score = n * np.log(sse2 / n) + 2 * np.log(n)
         if score < best:
             best = score
+            # A clear premium before the break means the practice is not new.
             start = (
                 DAY1 + pd.Timedelta(weeks=w)
                 if t2[0] < RULES.prior_cutoff
@@ -91,67 +91,51 @@ def find_dual(x: pd.DataFrame) -> dict:
     return result
 
 
-def prepare_prices(items: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:
-    """Link item lines to payments and centre prices on the merchant's item."""
+def prepare_prices(
+    items: pd.DataFrame, orders: pd.DataFrame, groups: list[str]
+) -> pd.DataFrame:
+    """Add payment details to item lines and centre prices within groups."""
     columns = ["order_id", "merchant_id", "date", "hour", "week", "tender"]
     items = items.merge(orders[columns], on="order_id")
     items = items[items["tender"] != "SPLIT"]
     items["card"] = (items["tender"] == "CARD").astype(float)
     items["weekday"] = items["date"].dt.day_of_week
-    return center_prices(
-        items, ["merchant_id", "description"], RULES.max_price_gap
-    )
+    return center_prices(items, groups, RULES.max_price_gap)
 
 
-def enough_lines(x: pd.DataFrame, minimum: int) -> bool:
+def enough_lines(x: pd.DataFrame) -> bool:
     """Check that both card and cash have enough item lines."""
-    return min(x["card"].sum(), (1 - x["card"]).sum()) >= minimum
-
-
-def check_switchers(items: pd.DataFrame, visible: pd.DataFrame) -> None:
-    """Test whether new receipt fees replaced an earlier card premium."""
-    switched = []
-    for row in visible[visible["start"] > DAY1].itertuples():
-        x = items[
-            (items["merchant_id"] == row.merchant_id)
-            & (items["date"] < row.start)
-        ]
-        if enough_lines(x, SWITCH_MIN_LINES):
-            switched.append(premium(x)[1] >= SWITCH_CUTOFF)
-    print("tested for a switch:", len(switched), "| switched:", sum(switched))
+    return min(x["card"].sum(), (1 - x["card"]).sum()) >= RULES.min_lines
 
 
 def main() -> None:
-    """Save the evidence for every tested merchant and the estimated starts."""
+    """Save the evidence for every tested merchant and the start dates."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
     items = pd.read_parquet(BUILD / "items.parquet")
-    visible = pd.read_csv(BUILD / "starts_visible.csv", parse_dates=["start"])
-
-    items = prepare_prices(items, orders)
-    print("item lines kept:", len(items))
+    items = prepare_prices(items, orders, ["merchant_id", "description"])
     results = pd.DataFrame(
         {
             merchant: find_dual(x)
             for merchant, x in items.groupby("merchant_id")
-            if enough_lines(x, RULES.min_lines)
+            if enough_lines(x)
         }
     ).T
     results.index.name = "merchant_id"
     results.to_csv(BUILD / "dual_evidence.csv")
 
-    # Practices are carried forward, so a clear gap before a break also counts.
+    # A clear premium before a break also counts, even if it fades later.
     clear = results["t"] >= RULES.cutoff
     faded = (results["t_before"] >= RULES.cutoff) & ~clear
     dual = results[clear | faded]
-    print("dual pricing:", len(dual), "| new:", (dual["start"] > DAY1).sum())
-    print("median premium (%):", round(dual["premium"].median() * 100, 2))
-    results[faded].to_csv(BUILD / "dual_weaker_after_break.csv")
-    print("weaker after a break, still counted:", faded.sum())
-
-    check = clear[clear.index.isin(visible["merchant_id"])]
-    print("check group:", len(check), "| also flagged:", check.sum())
-    check_switchers(items, visible)
-
     dual[["start"]].assign(practice="Dual pricing").to_csv(
         BUILD / "starts_dual.csv"
+    )
+
+    printed = pd.read_csv(BUILD / "starts_receipts.csv")["merchant_id"]
+    print("merchants tested for dual pricing:", len(results))
+    print("median premium (%):", round(dual["premium"].median() * 100, 2))
+    print("premium faded but still counted:", list(results.index[faded]))
+    print(
+        "dual pricing at merchants with a receipt practice:",
+        dual.index.isin(printed).sum(),
     )

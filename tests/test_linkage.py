@@ -1,3 +1,5 @@
+"""Tests of the order and merchant links."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -39,3 +41,7 @@ class LinkageTests(unittest.TestCase):
         pay.loc[1, "hour"] = 14
         with self.assertRaises(ValueError):
             linkage.aggregate(pay)
+
+
+if __name__ == "__main__":
+    unittest.main()

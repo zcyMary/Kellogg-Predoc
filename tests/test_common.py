@@ -1,3 +1,5 @@
+"""Tests of the rules shared by several steps."""
+
 import sys
 import unittest
 from pathlib import Path

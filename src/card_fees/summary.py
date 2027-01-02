@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from .config import DAY1, LAST_DAY, SETTINGS, WEEKS, CardUse
+from .config import CARD_USE, DAY1, LAST_DAY, WEEKS
 from .paths import BUILD, TABLES
 
 PRACTICES = ["Dual pricing", "Card minimum", "Card surcharge", "Cash discount"]
@@ -18,7 +18,7 @@ TYPES = {
 def load_starts(merchants: pd.Index) -> pd.DataFrame:
     """Return one row per merchant and one start date per practice."""
     files = [
-        BUILD / f"starts_{name}.csv" for name in ["dual", "minimum", "visible"]
+        BUILD / f"starts_{name}.csv" for name in ["dual", "minimum", "receipts"]
     ]
     starts = pd.concat([pd.read_csv(f, parse_dates=["start"]) for f in files])
     table = starts.pivot(
@@ -74,59 +74,58 @@ def september_card_share(orders: pd.DataFrame, users: pd.Index) -> float:
 
 
 def card_share_change(
-    x: pd.DataFrame,
-    others: pd.Series,
-    start: pd.Timestamp,
-    window: CardUse,
+    x: pd.DataFrame, others: pd.Series, start: int, before: int, after: int
 ) -> float:
     """Change in one merchant's card share around its start, in points.
 
-    `x` has the merchant's weekly order counts. The change over the same weeks
-    at merchants with no practice (`others`) is subtracted.
+    `x` has the merchant's card orders and all orders by week. `others` is the
+    weekly card share of merchants with no practice. Its change over the same
+    weeks is subtracted. The start week itself is left out.
     """
-    week = (start - DAY1).days // 7
-    before = x[x["week"].between(week - window.weeks_before, week - 1)]
-    after = x[x["week"].between(week + 1, week + window.weeks_after)]
-    if min(before["size"].sum(), after["size"].sum()) < window.min_orders:
+    early = x[(x.index >= start - before) & (x.index < start)]
+    late = x[(x.index > start) & (x.index <= start + after)]
+    if min(early["size"].sum(), late["size"].sum()) < CARD_USE.min_orders:
         return np.nan
-    own_before = before["sum"].sum() / before["size"].sum()
-    own_after = after["sum"].sum() / after["size"].sum()
-    normal = others[after["week"]].mean() - others[before["week"]].mean()
-    return (own_after - own_before - normal) * 100
+    own = late["sum"].sum() / late["size"].sum()
+    own -= early["sum"].sum() / early["size"].sum()
+    normal = others[late.index].mean() - others[early.index].mean()
+    return 100 * (own - normal)
 
 
 def card_use_effect(
-    orders: pd.DataFrame, starts: pd.DataFrame, window: CardUse
+    orders: pd.DataFrame, starts: pd.DataFrame, before: int, after: int
 ) -> pd.DataFrame:
-    """Average the change in card share over new users of each practice."""
+    """Average the change in card share over new users of each practice.
+
+    `before` and `after` are the numbers of weeks compared.
+    """
     orders = orders[orders["paid"] > 0]
-    orders = orders.assign(by_card=orders["tender"] != "CASH")
-    weekly = (
-        orders.groupby(["merchant_id", "week"])["by_card"]
-        .agg(["sum", "size"])
-        .reset_index()
-    )
+    any_card = orders["tender"] != "CASH"
+    weekly = any_card.groupby([orders["merchant_id"], orders["week"]])
+    weekly = weekly.agg(["sum", "size"])
     never = starts.index[starts["Any practice"].isna()]
-    others = weekly[weekly["merchant_id"].isin(never)]
-    others = others.groupby("week")[["sum", "size"]].sum()
+    others = weekly.loc[never].groupby("week").sum()
     others = others["sum"] / others["size"]
 
-    by_merchant = weekly.groupby("merchant_id")
-    rows = []
+    rows = {}
     for practice in PRACTICES:
         new = starts.loc[starts[practice] > DAY1, practice]
+        weeks = (new - DAY1).dt.days // 7
         changes = pd.Series(
             [
                 card_share_change(
-                    by_merchant.get_group(m), others, start, window
+                    weekly.loc[merchant], others, week, before, after
                 )
-                for m, start in new.items()
+                for merchant, week in weeks.items()
             ]
         ).dropna()
-        error = changes.std() / np.sqrt(len(changes))
-        rows.append([practice, len(changes), changes.mean(), error])
-    names = ["practice", "merchants", "change", "standard error"]
-    return pd.DataFrame(rows, columns=names).round(1)
+        rows[practice] = {
+            "merchants": len(changes),
+            "change": changes.mean(),
+            "standard error": changes.std() / np.sqrt(len(changes)),
+        }
+    effect = pd.DataFrame(rows).T.rename_axis("practice").round(1)
+    return effect.astype({"merchants": int})
 
 
 def main() -> None:
@@ -137,20 +136,20 @@ def main() -> None:
     starts.to_csv(BUILD / "starts_all.csv")
     has_practice = starts.notna()
 
-    by_type = (has_practice.groupby(industry).mean() * 100).round(1)
     tables = {
         "summary": count_merchants(starts),
         "new_by_month": new_by_month(starts),
-        "by_type": by_type,
+        "by_type": (100 * has_practice.groupby(industry).mean()).round(1),
         "new_by_week": new_by_week(starts),
         "daily_shares": daily_shares(starts),
     }
+    tables["effect"] = card_use_effect(
+        orders, starts, CARD_USE.weeks_before, CARD_USE.weeks_after
+    )
     for name, table in tables.items():
         table.to_csv(TABLES / f"{name}.csv")
-    effect = card_use_effect(orders, starts, SETTINGS.card_use)
-    effect.to_csv(TABLES / "effect.csv", index=False)
-    for table in [*list(tables.values())[:3], effect]:
-        print(table.to_string())
+    print(tables["summary"].to_string())
+    print(tables["effect"].to_string())
 
     two = starts.loc[has_practice[PRACTICES].sum(axis=1) == 2, PRACTICES]
     added = (two.max(axis=1) > two.min(axis=1)).sum()

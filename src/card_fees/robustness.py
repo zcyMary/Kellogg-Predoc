@@ -1,19 +1,52 @@
-"""Stress-test the card-minimum rule and the card-use comparison."""
-
-from dataclasses import replace
+"""Check the card-minimum rule and the card-use comparison."""
 
 import numpy as np
 import pandas as pd
 
-from .card_minimum import AMOUNTS, BAND, CUTOFF, scan, strongest
-from .config import DAY1, FULL_WEEKS, SETTINGS
+from .card_minimum import scan, screen, strongest
+from .config import CARD_MINIMUM, CARD_USE, DAY1, FULL_WEEKS
+from .config import ROBUSTNESS as RULES
 from .paths import BUILD, TABLES
 from .summary import card_use_effect
 
-RULES = SETTINGS.robustness
-WINDOW = SETTINGS.card_use
+AMOUNTS = CARD_MINIMUM.amounts
+BAND = CARD_MINIMUM.band
+CUTOFF = CARD_MINIMUM.cutoff
 # The last weeks before a start, used to split earlier trends in two.
 RECENT = 4
+
+
+def amount_check(orders: pd.DataFrame) -> pd.Series:
+    """Repeat the screen on the bill before the tip, and before tip and tax.
+
+    A rule shows up most sharply in the amount that it applies to. All three
+    versions use the same orders, those with a receipt.
+    """
+    lines = pd.read_parquet(BUILD / "lines.parquet")
+    name = lines["description"].str.strip().str.lower()
+    orders = orders[orders["receipt"].notna()]
+    found = {}
+    for version, removed in [
+        ("With a receipt, total paid", []),
+        ("With a receipt, before the tip", ["tip"]),
+        ("With a receipt, before tip and tax", ["tip", "tax", "sales tax"]),
+    ]:
+        extra = lines[name.isin(removed)].groupby("order_id")["amount"].sum()
+        extra = orders["order_id"].map(extra).fillna(0)
+        bill = orders.assign(paid=(orders["paid"] - extra).round(2))
+        found[version] = (screen(bill)["z"] >= CUTOFF).sum()
+    return pd.Series(found)
+
+
+def other_amounts(orders: pd.DataFrame, found: pd.Index) -> int:
+    """Count merchants that only qualify at some other whole-dollar amount."""
+    others = [
+        amount
+        for amount in range(BAND + 1, RULES.highest_amount + 1)
+        if amount not in AMOUNTS
+    ]
+    best = strongest(pd.concat([scan(orders, amount) for amount in others]))
+    return len(best.index[best["z"] >= CUTOFF].difference(found))
 
 
 def false_alarms(orders: pd.DataFrame, evidence: pd.DataFrame) -> pd.Series:
@@ -37,7 +70,7 @@ def false_alarms(orders: pd.DataFrame, evidence: pd.DataFrame) -> pd.Series:
     return pd.Series(counts, name="merchants")
 
 
-def log_likelihood(X: np.ndarray, y: np.ndarray) -> float:
+def logit_likelihood(X: np.ndarray, y: np.ndarray) -> float:
     """Maximised logit likelihood with a very small ridge for separation."""
     b, ridge = np.zeros(X.shape[1]), 1e-3 * np.eye(X.shape[1])
     for _ in range(100):
@@ -67,7 +100,7 @@ def size_check(
         active = (g["paid"] < amount) & (g["date"] >= start)
         y = g["by_card"].to_numpy(dtype=float)
         jump = np.column_stack([smooth, active.to_numpy(dtype=float)])
-        ratio = 2 * (log_likelihood(jump, y) - log_likelihood(smooth, y))
+        ratio = 2 * (logit_likelihood(jump, y) - logit_likelihood(smooth, y))
         rows.append([merchant, amount, start, ratio])
     names = ["merchant_id", "amount", "start", "likelihood_ratio"]
     result = pd.DataFrame(rows, columns=names).set_index("merchant_id")
@@ -93,21 +126,18 @@ def merchant_response(
 ) -> dict[str, float]:
     """Compare one merchant with the pool of merchants without a practice.
 
-    `prior` is the change in card share before the start, `first` the change
-    in the first weeks after it. Both are in points. The others are changes
-    in weekly volume, in log points.
+    `prior` is the change in card share before the start, in points. The
+    others are changes in weekly volume after the start, in log points.
     """
     share = x["any_card"] / x["orders"]
     gap = 100 * (share - pool["any_card"] / pool["orders"])
-    before = [w for w in x.index if week - WINDOW.weeks_before <= w < week]
-    after = [w for w in x.index if week < w <= week + WINDOW.weeks_after]
+    before = [w for w in x.index if week - CARD_USE.weeks_before <= w < week]
+    after = [w for w in x.index if week < w <= week + CARD_USE.weeks_after]
     early = [w for w in before if w < week - RECENT]
     late = [w for w in before if w >= week - RECENT]
     values = {}
     if early and late:
         values["prior"] = gap[late].mean() - gap[early].mean()
-    if late:
-        values["first"] = gap[after[:RECENT]].mean() - gap[late].mean()
     for name in ["orders", "card_dollars", "sales"]:
         own = x[name][after].mean() / x[name][before].mean()
         usual = pool[name][after].mean() / pool[name][before].mean()
@@ -133,7 +163,7 @@ def response(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
             ]
         )
         row = {"practice": practice, "merchants": len(values)}
-        for name in ["prior", "first", "orders", "card_dollars", "sales"]:
+        for name in ["prior", "orders", "card_dollars", "sales"]:
             v = values[name].dropna()
             row[name] = v.mean()
             row[name + "_se"] = v.std() / np.sqrt(len(v))
@@ -143,47 +173,50 @@ def response(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
 
 def window_check(orders: pd.DataFrame, starts: pd.DataFrame) -> pd.DataFrame:
     """Repeat the change in card share with shorter and longer windows."""
-    changes = {}
-    for weeks in RULES.windows:
-        window = replace(WINDOW, weeks_before=weeks, weeks_after=weeks)
-        effect = card_use_effect(orders, starts, window)
-        changes[weeks] = effect.set_index("practice")["change"]
+    changes = {
+        weeks: card_use_effect(orders, starts, weeks, weeks)["change"]
+        for weeks in RULES.windows
+    }
     return pd.DataFrame(changes).T.rename_axis("weeks")
 
 
 def main() -> None:
-    """Save every robustness number quoted in the memo."""
+    """Save every check quoted in the memo."""
     orders = pd.read_parquet(BUILD / "orders.parquet")
-    orders = orders[orders["paid"] > 0].copy()
+    orders = orders[orders["paid"] > 0]
     orders["by_card"] = orders["tender"] == "CARD"
     evidence = pd.read_csv(BUILD / "minimum_evidence.csv", index_col=0)
     starts = pd.read_csv(BUILD / "starts_all.csv", index_col=0)
     starts = starts.apply(pd.to_datetime)
 
-    chance = false_alarms(orders, evidence)
     size = size_check(orders, evidence, starts["Card minimum"])
-    size.sort_values("likelihood_ratio").to_csv(BUILD / "minimum_size.csv")
-    found = evidence["z"] >= CUTOFF
-    late = found & evidence["screen"].eq("after break")
+    size.to_csv(BUILD / "minimum_size.csv")
+    found = evidence[evidence["z"] >= CUTOFF]
+    near = evidence["z_any"].between(
+        RULES.near_cutoff, CUTOFF, inclusive="left"
+    )
     checks = pd.Series(
         {
-            "Qualify over the full period": (found & ~late).sum(),
-            "Qualify only after a break": late.sum(),
-            "Chance findings per shuffled sample": chance.mean(),
-            "Largest number in a shuffled sample": chance.max(),
+            "Found over the full period": (found["week"] == 0).sum(),
+            "Found only after a break": (found["week"] > 0).sum(),
+            "Chance findings per shuffled sample": false_alarms(
+                orders, evidence
+            ).mean(),
             "Weak once order size is controlled for": size["weak"].sum(),
-        },
-        name="merchants",
+            f"Added by a cutoff of {RULES.near_cutoff}": near.sum(),
+            "Added by other whole-dollar amounts": other_amounts(
+                orders, found.index
+            ),
+        }
     )
-    checks.index.name = "check"
-    checks.to_csv(TABLES / "minimum_checks.csv")
-    print(checks.to_string())
-    print("weak:", list(size.index[size["weak"]]))
-
-    table = response(orders, starts)
-    table.to_csv(TABLES / "response.csv")
-    print(table.to_string())
-
-    windows = window_check(orders, starts)
-    windows.to_csv(TABLES / "effect_windows.csv")
-    print(windows.to_string())
+    tables = {
+        "minimum_checks": pd.concat([checks, amount_check(orders)])
+        .rename("merchants")
+        .rename_axis("check")
+        .to_frame(),
+        "response": response(orders, starts),
+        "effect_windows": window_check(orders, starts),
+    }
+    for name, table in tables.items():
+        table.to_csv(TABLES / f"{name}.csv")
+        print(table.to_string())

@@ -1,5 +1,4 @@
-# Analysis settings. Changing a value changes the results, so update the memo
-# after any change.
+# Analysis settings. The numbers in the memo use the values below.
 
 study:
   start: 2025-04-01
@@ -9,7 +8,7 @@ study:
   last_break: 24
 
 dual_pricing:
-  # Standard errors that a card premium must reach.
+  # Standard errors above zero that a card premium must reach.
   cutoff: 4
   # A premium this clear before a break means that the practice is not new.
   prior_cutoff: 2
@@ -29,8 +28,6 @@ card_minimum:
   min_orders: 10
   # Standard errors that the jump in card use must reach.
   cutoff: 5
-  # Looser cutoff, used only to count near misses.
-  near_cutoff: 3.5
 
 card_use:
   weeks_before: 8
@@ -39,11 +36,16 @@ card_use:
   min_orders: 30
 
 robustness:
+  # Shuffled samples used to count chance findings.
   shuffles: 20
   seed: 2025
+  # Looser cutoff, used only to count near misses.
+  near_cutoff: 3.5
+  # Every other whole-dollar amount up to this one is also tried.
+  highest_amount: 50
   # Largest order used when card use may rise with order size, in dollars.
   max_paid: 60
   # 0.1% critical value of a chi-squared with one degree of freedom.
   weak_below: 10.83
-  # Weeks before and after adoption, tried in place of the card_use window.
+  # Weeks on each side of adoption, tried in place of the card_use window.
   windows: [3, 4, 6, 8, 10, 12]

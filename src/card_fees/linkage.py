@@ -1,4 +1,4 @@
-"""Construct one row per paid order and test both links."""
+"""Build one row per paid order, link the three files and test the links."""
 
 import pandas as pd
 
@@ -8,7 +8,7 @@ from .paths import BUILD, TABLES
 
 
 def order_ids(pay: pd.DataFrame) -> pd.Series:
-    """Reject malformed references and collisions before grouping."""
+    """Turn references such as ORD-000000001 into the receipts' numbers."""
     ids = pay.order_ref.str.extract(r"^ORD-([0-9]+)$", expand=False).astype(
         "int64"
     )
@@ -18,7 +18,7 @@ def order_ids(pay: pd.DataFrame) -> pd.Series:
 
 
 def standardise(directory: pd.DataFrame) -> pd.DataFrame:
-    """Keep the original spelling for the conflict audit."""
+    """Clean IDs and codes. Keep the original ID to show conflicts."""
     return directory.assign(
         raw_id=directory.merchant_id,
         merchant_id=directory.merchant_id.str.strip().str.upper(),
@@ -40,7 +40,7 @@ def resolve(directory: pd.DataFrame) -> pd.DataFrame:
 
 
 def aggregate(pay: pd.DataFrame) -> pd.DataFrame:
-    """Sum both tenders before linking to receipts."""
+    """Add split payments up to one row per order."""
     if not pay.payment_id.is_unique or pay.payment_id.isna().any():
         raise ValueError("Invalid payment key")
     repeated = pay[pay.order_id.duplicated(keep=False)]
@@ -73,7 +73,7 @@ def aggregate(pay: pd.DataFrame) -> pd.DataFrame:
 
 
 def receipt_totals(lines: pd.DataFrame) -> pd.Series:
-    """Keep line amounts as recorded, including taxes and adjustments."""
+    """Add up every line of each receipt, including taxes and tips."""
     fields = ["order_id", "line_no"]
     if lines[fields].isna().any().any() or lines.duplicated(fields).any():
         raise ValueError("Invalid receipt-line key")
@@ -81,14 +81,14 @@ def receipt_totals(lines: pd.DataFrame) -> pd.Series:
 
 
 def link_receipts(orders: pd.DataFrame, receipt: pd.Series) -> pd.DataFrame:
-    """Keep all paid orders regardless of receipt availability."""
+    """Add receipt totals. Orders without a receipt stay in."""
     return orders.join(receipt, on="order_id", validate="one_to_one")
 
 
 def link_directory(
     orders: pd.DataFrame, directory: pd.DataFrame
 ) -> pd.DataFrame:
-    """Preserve merchants without a directory entry."""
+    """Add industry codes. Merchants without one stay in."""
     result = orders.merge(
         directory, how="left", on="merchant_id", validate="many_to_one"
     )
@@ -99,7 +99,10 @@ def link_directory(
 def validate(
     pay: pd.DataFrame, orders: pd.DataFrame, receipt: pd.Series
 ) -> pd.DataFrame:
-    """Check conservation, exact matches and an intentionally shifted join."""
+    """Check that nothing is lost and that receipts equal payments.
+
+    Shifting the order IDs by one shows how often a wrong link would agree.
+    """
     both = orders.dropna(subset=["receipt"])
     same = (both.paid - both.receipt).abs().lt(0.005)
     wrong = orders.order_id.add(1).map(receipt)
@@ -131,7 +134,7 @@ def validate(
 def save(
     orders: pd.DataFrame, lines: pd.DataFrame, audit: pd.DataFrame
 ) -> None:
-    """Write local intermediates and the aggregate audit."""
+    """Save the linked orders, the receipt lines and the checks."""
     BUILD.mkdir(exist_ok=True, parents=True)
     TABLES.mkdir(exist_ok=True, parents=True)
     orders.to_parquet(BUILD / "orders.parquet", index=False)
@@ -139,7 +142,7 @@ def save(
     audit.to_csv(TABLES / "linkage.csv")
 
 
-def prepare() -> None:
+def main() -> None:
     """Link the raw files and save the results, as the notebook does."""
     pay, lines, raw = load_payments(), load_lines(), load_merchants()
     pay["order_id"] = order_ids(pay)
